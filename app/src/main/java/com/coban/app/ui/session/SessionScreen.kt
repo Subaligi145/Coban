@@ -46,13 +46,24 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.coban.app.domain.model.FocusSession
 import com.coban.app.domain.model.Thought
 import com.coban.app.domain.model.ThoughtCategory
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -231,32 +242,54 @@ private fun ActiveSessionContent(
     val elapsedMinutes = ChronoUnit.SECONDS.between(session.startTime, now) / 60.0
     val remainingMinutes = (session.plannedDurationMinutes - elapsedMinutes).coerceAtLeast(0.0)
     val remainingSeconds = (remainingMinutes * 60).toInt()
+    val focusPercent = ((elapsedMinutes / session.plannedDurationMinutes) * 100)
+        .coerceIn(0.0, 100.0).roundToInt()
 
     Box(modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp)) {
         BrainBackdrop(modifier = Modifier.fillMaxSize())
         ThoughtFlock(thoughts = thoughts, modifier = Modifier.fillMaxSize(), onThoughtObserved = onThoughtObserved)
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(if (session.isDeepFocus) "Ağıldasın 🔒" else "Sürü otlaklarda")
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = "%02d:%02d".format(remainingSeconds / 60, remainingSeconds % 60),
-                style = MaterialTheme.typography.displayMedium
-            )
-            Spacer(Modifier.height(16.dp))
-            if (session.isDeepFocus) {
-                PledgeControl(pledgeText = pledgeText, onUpdatePledge = onUpdatePledge)
+        HudPanel(
+            title = "ANALİZ",
+            lines = listOf("BEYİN YAPISI: ÇOBAN", "AKTİF FİKİR: ${thoughts.size}"),
+            modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+        )
+        HudPanel(
+            title = "KOGNİTİF KOZMOZ",
+            lines = listOf("ODAK: %$focusPercent", "SÜRE: ${session.plannedDurationMinutes} DK"),
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+        )
+
+        // Kozmik beyin görünümü artık koyu bir zemin; üstündeki metin ve butonlar okunabilir
+        // kalsın diye içerik rengini beyaza sabitliyoruz.
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(if (session.isDeepFocus) "Ağıldasın 🔒" else "Sürü otlaklarda", color = Color.White)
                 Spacer(Modifier.height(16.dp))
-                DeepFocusCancelControl(onCancel = onCancel)
-            } else {
-                OutlinedButton(onClick = onCancel) {
-                    Text("İptal Et")
+                Text(
+                    text = "%02d:%02d".format(remainingSeconds / 60, remainingSeconds % 60),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = Color.White
+                )
+                Spacer(Modifier.height(16.dp))
+                if (session.isDeepFocus) {
+                    PledgeControl(pledgeText = pledgeText, onUpdatePledge = onUpdatePledge)
+                    Spacer(Modifier.height(16.dp))
+                    DeepFocusCancelControl(onCancel = onCancel)
+                } else {
+                    OutlinedButton(
+                        onClick = onCancel,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.6f))
+                    ) {
+                        Text("İptal Et")
+                    }
                 }
             }
         }
@@ -317,6 +350,29 @@ private fun DeepFocusCancelControl(onCancel: () -> Unit) {
     } else {
         TextButton(onClick = { confirming = true }) {
             Text("Taahhüdümü boz ve oturumu bitir")
+        }
+    }
+}
+
+/** Sürü ekranındaki beyin görünümünün köşelerine yerleştirilen, gerçek oturum verisini
+ * gösteren küçük sci-fi telemetri paneli. */
+@Composable
+private fun HudPanel(title: String, lines: List<String>, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.35f))
+            .border(1.dp, Color.Cyan.copy(alpha = 0.5f))
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        Text(
+            title,
+            color = Color.Cyan,
+            fontSize = 9.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold
+        )
+        lines.forEach { line ->
+            Text(line, color = Color.White.copy(alpha = 0.85f), fontSize = 9.sp, fontFamily = FontFamily.Monospace)
         }
     }
 }

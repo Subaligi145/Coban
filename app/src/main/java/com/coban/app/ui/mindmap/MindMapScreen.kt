@@ -1,7 +1,8 @@
 package com.coban.app.ui.mindmap
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -14,11 +15,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Card
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,7 +26,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,13 +35,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.coban.app.domain.model.MindMapRegion
 import com.coban.app.domain.model.ThoughtCategory
@@ -51,8 +49,8 @@ import com.coban.app.ui.session.BrainBackdrop
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-private val MIN_BUBBLE = 48.dp
-private val MAX_BUBBLE = 140.dp
+private val MIN_BUBBLE = 44.dp
+private val MAX_BUBBLE = 112.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -150,15 +148,17 @@ private fun MindMapBubble(
     val shareFraction = (region.effectiveShare / MindMapRegion.MAX_SHARE).coerceIn(0f, 1f)
     val radiusPx = minRadiusPx + (maxRadiusPx - minRadiusPx) * sqrt(shareFraction)
     val diameterDp = with(density) { (radiusPx * 2).toDp() }
-    val colorScheme = MaterialTheme.colorScheme
-    val color = categoryColor(region.category, colorScheme)
+    // Fikir artık boyalı bir dairenin değil, koyunun kendisinin içinde: payı ne kadar
+    // büyükse koyun o kadar iri; seçildiğinde de ayrıca hafifçe büyüyerek tepki verir.
+    // Not: tek satır emoji dışında içerik eklenmiyor, aksi halde metin taşarak komşu
+    // koyunların üstüne biniyor (yuvarlanan Column, kutunun boyutunu aşıyordu).
+    val sheepFontSize = (diameterDp.value * 0.7f).sp
+    val selectionPop by animateFloatAsState(targetValue = if (isSelected) 1.3f else 1f, label = "sheepPop")
 
     Box(
         modifier = Modifier
             .offset { IntOffset((offset.x - radiusPx).roundToInt(), (offset.y - radiusPx).roundToInt()) }
             .size(diameterDp)
-            .clip(CircleShape)
-            .background(if (isSelected) color else color.copy(alpha = 0.75f))
             .pointerInput(region.category) {
                 detectDragGestures(
                     onDragEnd = {
@@ -180,15 +180,11 @@ private fun MindMapBubble(
             },
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(region.category.emoji, style = MaterialTheme.typography.titleMedium)
-            if (diameterDp > 64.dp) {
-                Text(
-                    "%${(region.effectiveShare * 100).roundToInt()}",
-                    style = MaterialTheme.typography.labelSmall
-                )
-            }
-        }
+        Text(
+            text = "🐑",
+            fontSize = sheepFontSize,
+            modifier = Modifier.graphicsLayer(scaleX = selectionPop, scaleY = selectionPop)
+        )
     }
 }
 
@@ -229,16 +225,4 @@ private fun defaultPositionFraction(category: ThoughtCategory): Pair<Float, Floa
     val col = index % 3
     val row = index / 3
     return Pair((col + 0.5f) / 3f, (row + 0.5f) / 3f)
-}
-
-private fun categoryColor(category: ThoughtCategory, scheme: ColorScheme): Color = when (category) {
-    ThoughtCategory.BODY_SENSES -> scheme.primaryContainer
-    ThoughtCategory.WORK -> scheme.secondaryContainer
-    ThoughtCategory.FOOD -> scheme.tertiaryContainer
-    ThoughtCategory.RELATIONSHIPS -> scheme.errorContainer
-    ThoughtCategory.LEISURE -> scheme.primary
-    ThoughtCategory.PHONE_SOCIAL -> scheme.secondary
-    ThoughtCategory.CHORES_MONEY -> scheme.tertiary
-    ThoughtCategory.FUTURE_WORRY -> scheme.surfaceVariant
-    ThoughtCategory.OTHER -> scheme.outlineVariant
 }
