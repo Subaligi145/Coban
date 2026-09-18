@@ -6,6 +6,7 @@ import com.coban.app.data.local.AppDatabase
 import com.coban.app.data.local.AppUsageDao
 import com.coban.app.data.local.CommitmentDao
 import com.coban.app.data.local.FocusSessionDao
+import com.coban.app.data.local.MindMapDao
 import com.coban.app.data.local.RiskyPackageDao
 import com.coban.app.data.local.ThoughtDao
 import dagger.Module
@@ -40,4 +41,7 @@ object DatabaseModule {
 
     @Provides
     fun provideThoughtDao(database: AppDatabase): ThoughtDao = database.thoughtDao()
+
+    @Provides
+    fun provideMindMapDao(database: AppDatabase): MindMapDao = database.mindMapDao()
 }

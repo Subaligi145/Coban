@@ -45,13 +45,18 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.coban.app.domain.model.FocusSession
 import com.coban.app.domain.model.Thought
+import com.coban.app.domain.model.ThoughtCategory
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SessionScreen(viewModel: SessionViewModel = hiltViewModel()) {
+fun SessionScreen(onOpenMindMap: () -> Unit = {}, viewModel: SessionViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsState()
     val activePledge by viewModel.activePledge.collectAsState()
     val thoughts by viewModel.thoughts.collectAsState()
@@ -60,7 +65,18 @@ fun SessionScreen(viewModel: SessionViewModel = hiltViewModel()) {
         ActivityResultContracts.RequestPermission()
     ) { /* izin reddedilse de oturum başlar, bildirim görünmeyebilir */ }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Sürü") }) }) { innerPadding ->
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Sürü") },
+                actions = {
+                    IconButton(onClick = onOpenMindMap) {
+                        Icon(Icons.Filled.Info, contentDescription = "Zihin Haritası")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -87,7 +103,8 @@ fun SessionScreen(viewModel: SessionViewModel = hiltViewModel()) {
                     pledgeText = activePledge,
                     thoughts = thoughts,
                     onCancel = viewModel::cancelSession,
-                    onUpdatePledge = viewModel::updatePledge
+                    onUpdatePledge = viewModel::updatePledge,
+                    onThoughtObserved = viewModel::onThoughtObserved
                 )
             }
             Spacer(Modifier.height(32.dp))
@@ -101,7 +118,7 @@ fun SessionScreen(viewModel: SessionViewModel = hiltViewModel()) {
 @Composable
 private fun IdleContent(
     thoughts: List<Thought>,
-    onAddThought: (String) -> Unit,
+    onAddThought: (String, ThoughtCategory) -> Unit,
     onRemoveThought: (Long) -> Unit,
     onStart: (Int, Boolean, String) -> Unit
 ) {
@@ -146,12 +163,25 @@ private fun IdleContent(
 @Composable
 private fun ThoughtManager(
     thoughts: List<Thought>,
-    onAddThought: (String) -> Unit,
+    onAddThought: (String, ThoughtCategory) -> Unit,
     onRemoveThought: (Long) -> Unit
 ) {
     var newThought by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf(ThoughtCategory.OTHER) }
 
-    Text("Fikirlerin (oturumda koyun olarak dolaşır) 🐑", style = MaterialTheme.typography.labelLarge)
+    Text("Fikirlerin (oturumda koç 🐏 olarak dolaşır) 🐑", style = MaterialTheme.typography.labelLarge)
+    Spacer(Modifier.height(8.dp))
+    Text("Bu hangi konuyla ilgili?", style = MaterialTheme.typography.labelSmall)
+    Spacer(Modifier.height(4.dp))
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(ThoughtCategory.entries, key = { it.id }) { category ->
+            FilterChip(
+                selected = selectedCategory == category,
+                onClick = { selectedCategory = category },
+                label = { Text("${category.emoji} ${category.displayName}") }
+            )
+        }
+    }
     Spacer(Modifier.height(8.dp))
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -164,7 +194,7 @@ private fun ThoughtManager(
             modifier = Modifier.weight(1f)
         )
         Button(onClick = {
-            onAddThought(newThought)
+            onAddThought(newThought, selectedCategory)
             newThought = ""
         }) {
             Text("Ekle")
@@ -188,7 +218,8 @@ private fun ActiveSessionContent(
     pledgeText: String?,
     thoughts: List<Thought>,
     onCancel: () -> Unit,
-    onUpdatePledge: (String) -> Unit
+    onUpdatePledge: (String) -> Unit,
+    onThoughtObserved: (Thought) -> Unit = {}
 ) {
     var now by remember(session.id) { mutableStateOf(Instant.now()) }
     LaunchedEffect(session.id) {
@@ -203,7 +234,7 @@ private fun ActiveSessionContent(
 
     Box(modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp)) {
         BrainBackdrop(modifier = Modifier.fillMaxSize())
-        ThoughtFlock(thoughts = thoughts, modifier = Modifier.fillMaxSize())
+        ThoughtFlock(thoughts = thoughts, modifier = Modifier.fillMaxSize(), onThoughtObserved = onThoughtObserved)
 
         Column(
             modifier = Modifier

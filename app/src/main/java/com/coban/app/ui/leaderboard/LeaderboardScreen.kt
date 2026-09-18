@@ -19,11 +19,13 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -31,6 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.coban.app.domain.model.LeaderboardEntry
+import com.coban.app.domain.model.ThoughtCategory
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,6 +54,8 @@ fun LeaderboardScreen(viewModel: LeaderboardViewModel = hiltViewModel()) {
     val neighborhoods by viewModel.neighborhoods.collectAsState()
     val entries by viewModel.entries.collectAsState()
     val locationPermissionGranted by viewModel.locationPermissionGranted.collectAsState()
+    val focusTopicCounts by viewModel.focusTopicCounts.collectAsState()
+    val focusTopicError by viewModel.focusTopicError.collectAsState()
     val currentUserId = viewModel.currentUserId
     val context = LocalContext.current
 
@@ -122,6 +130,30 @@ fun LeaderboardScreen(viewModel: LeaderboardViewModel = hiltViewModel()) {
             }
             HorizontalDivider()
 
+            FocusTopicPicker(
+                errorMessage = focusTopicError,
+                onSetTopic = viewModel::setFocusTopic,
+                onDismissError = viewModel::dismissFocusTopicError
+            )
+            HorizontalDivider()
+
+            if (focusTopicCounts.isNotEmpty()) {
+                Text(
+                    "Total dışında: bu sunucuda kim ne için odaklanıyor",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp)
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(focusTopicCounts.entries.toList(), key = { it.key }) { (topic, count) ->
+                        AssistChip(onClick = {}, label = { Text("$topic: $count") })
+                    }
+                }
+                HorizontalDivider()
+            }
+
             val neighborhoodNames = neighborhoods.associateBy({ it.id }, { it.name })
             val grouped = entries.groupBy { it.neighborhoodId }
 
@@ -153,8 +185,54 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, isMe: Boolean) {
                 fontWeight = if (isMe) FontWeight.Bold else null
             )
         },
+        supportingContent = entry.focusTopic?.let { topic -> { Text(topic) } },
         trailingContent = {
             Text("${entry.completedSessions} oturum · ${entry.streakDays} gün seri")
         }
     )
+}
+
+@Composable
+private fun FocusTopicPicker(
+    errorMessage: String?,
+    onSetTopic: (String) -> Unit,
+    onDismissError: () -> Unit
+) {
+    var customTopic by remember { mutableStateOf("") }
+
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text("Şu an ne için odaklanıyorsun?", style = MaterialTheme.typography.labelMedium)
+        LazyRow(
+            contentPadding = PaddingValues(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(ThoughtCategory.entries) { category ->
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        onDismissError()
+                        onSetTopic("${category.emoji} ${category.displayName}")
+                    },
+                    label = { Text("${category.emoji} ${category.displayName}") }
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = customTopic,
+                onValueChange = { customTopic = it; onDismissError() },
+                label = { Text("Kendi başlığın (örn. Boks)") },
+                modifier = Modifier.weight(1f)
+            )
+            Button(onClick = {
+                onSetTopic(customTopic)
+                customTopic = ""
+            }) {
+                Text("Kaydet")
+            }
+        }
+        errorMessage?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }

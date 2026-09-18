@@ -15,4 +15,8 @@ interface LeaderboardRepository {
 
     // Giriş yapmış kullanıcının gerçek konumunu (il/mahalle/sokak) alıp Firestore'a yazar.
     suspend fun syncCurrentUserLocation()
+
+    // "Şu an ne için odaklanıyorum" başlığını herkese açık kayda yazar. FocusTopicModeration
+    // uygun bulmazsa false döner ve hiçbir şey yazılmaz.
+    suspend fun setFocusTopic(topic: String): Boolean
 }

@@ -17,5 +17,8 @@ data class LeaderboardEntry(
     val serverId: String,
     val neighborhoodId: String,
     val completedSessions: Int,
-    val streakDays: Int
+    val streakDays: Int,
+    // Kullanıcının "şu an ne için odaklanıyorum" diye seçtiği başlık: sabit bir ThoughtCategory
+    // adı ya da kendi yazdığı kısa bir metin (bkz. FocusTopicModeration). Herkese açıktır.
+    val focusTopic: String? = null
 )

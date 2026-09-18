@@ -9,9 +9,10 @@ import androidx.room.RoomDatabase
         FocusSessionEntity::class,
         RiskyPackageEntity::class,
         CommitmentEntity::class,
-        ThoughtEntity::class
+        ThoughtEntity::class,
+        MindMapRegionEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -20,4 +21,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun riskyPackageDao(): RiskyPackageDao
     abstract fun commitmentDao(): CommitmentDao
     abstract fun thoughtDao(): ThoughtDao
+    abstract fun mindMapDao(): MindMapDao
 }

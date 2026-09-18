@@ -23,6 +23,7 @@ import androidx.navigation.compose.rememberNavController
 import com.coban.app.ui.dashboard.DashboardScreen
 import com.coban.app.ui.history.HistoryScreen
 import com.coban.app.ui.leaderboard.LeaderboardScreen
+import com.coban.app.ui.mindmap.MindMapScreen
 import com.coban.app.ui.riskyapps.RiskyAppsScreen
 import com.coban.app.ui.session.SessionScreen
 
@@ -34,6 +35,7 @@ private enum class CobanDestination(val route: String, val label: String, val ic
 }
 
 private const val RISKY_APPS_ROUTE = "risky_apps"
+private const val MIND_MAP_ROUTE = "mind_map"
 
 @Composable
 fun CobanApp() {
@@ -70,7 +72,9 @@ fun CobanApp() {
             startDestination = CobanDestination.Session.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(CobanDestination.Session.route) { SessionScreen() }
+            composable(CobanDestination.Session.route) {
+                SessionScreen(onOpenMindMap = { navController.navigate(MIND_MAP_ROUTE) })
+            }
             composable(CobanDestination.Dashboard.route) {
                 DashboardScreen(onManageRiskyApps = { navController.navigate(RISKY_APPS_ROUTE) })
             }
@@ -78,6 +82,9 @@ fun CobanApp() {
             composable(CobanDestination.Leaderboard.route) { LeaderboardScreen() }
             composable(RISKY_APPS_ROUTE) {
                 RiskyAppsScreen(onBack = { navController.popBackStack() })
+            }
+            composable(MIND_MAP_ROUTE) {
+                MindMapScreen(onBack = { navController.popBackStack() })
             }
         }
     }

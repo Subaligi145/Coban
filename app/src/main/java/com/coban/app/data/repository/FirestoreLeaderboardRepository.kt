@@ -1,5 +1,6 @@
 package com.coban.app.data.repository
 
+import com.coban.app.domain.model.FocusTopicModeration
 import com.coban.app.domain.model.LeaderboardEntry
 import com.coban.app.domain.model.Neighborhood
 import com.coban.app.domain.model.Server
@@ -115,6 +116,16 @@ class FirestoreLeaderboardRepository @Inject constructor(
             .await()
     }
 
+    override suspend fun setFocusTopic(topic: String): Boolean {
+        val user = authRepository.currentUser ?: return false
+        if (!FocusTopicModeration.isAppropriate(topic)) return false
+        firestore.collection(LEADERBOARD_COLLECTION)
+            .document(user.uid)
+            .set(mapOf("focusTopic" to FocusTopicModeration.sanitize(topic)), SetOptions.merge())
+            .await()
+        return true
+    }
+
     private fun DocumentSnapshot.toLeaderboardEntry(): LeaderboardEntry? {
         val userName = getString("userName") ?: return null
         val serverId = getString("serverId") ?: return null
@@ -125,7 +136,8 @@ class FirestoreLeaderboardRepository @Inject constructor(
             serverId = serverId,
             neighborhoodId = neighborhoodId,
             completedSessions = (getLong("completedSessions") ?: 0L).toInt(),
-            streakDays = (getLong("streakDays") ?: 0L).toInt()
+            streakDays = (getLong("streakDays") ?: 0L).toInt(),
+            focusTopic = getString("focusTopic")?.takeIf { it.isNotBlank() }
         )
     }
 }

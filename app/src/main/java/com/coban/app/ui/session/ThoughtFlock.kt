@@ -33,15 +33,20 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.coban.app.domain.model.Thought
+import com.coban.app.domain.model.ThoughtCategory
 import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+
+private const val LOBE_GRID_SIZE = 3 // 3x3 = ThoughtCategory.entries.size (9)
 
 /** Organik, iki loblu bir beyin siluetine benzeyen kapalı bir yol üretir. */
 private fun buildBlobPath(width: Float, height: Float, seed: Long, scale: Float): Path {
@@ -91,10 +96,38 @@ private fun sampleInside(region: Region, width: Float, height: Float, seed: Long
     return Offset(width / 2f, height / 2f)
 }
 
+/** Beyni [ThoughtCategory] sayısı kadar (3x3) hücreye bölen ızgaradaki bir hücrenin sınırları. */
+private fun lobeCellBounds(index: Int, width: Float, height: Float): android.graphics.Rect {
+    val col = index % LOBE_GRID_SIZE
+    val row = index / LOBE_GRID_SIZE
+    val cellW = width / LOBE_GRID_SIZE
+    val cellH = height / LOBE_GRID_SIZE
+    return android.graphics.Rect(
+        (col * cellW).roundToInt(),
+        (row * cellH).roundToInt(),
+        ((col + 1) * cellW).roundToInt(),
+        ((row + 1) * cellH).roundToInt()
+    )
+}
+
+/** Beyin bölgesiyle bir lobun ızgara hücresinin kesişimi; kategoriye ait koyunlar bu alanda otlar. */
+private fun lobeRegion(brainRegion: Region, index: Int, width: Float, height: Float): Region {
+    val cell = lobeCellBounds(index, width, height)
+    return Region(brainRegion).apply { op(cell, Region.Op.INTERSECT) }
+}
+
 @Composable
-fun BrainBackdrop(modifier: Modifier = Modifier) {
+fun BrainBackdrop(modifier: Modifier = Modifier, showLobes: Boolean = true) {
     val fillColor = MaterialTheme.colorScheme.primary
     val lineColor = MaterialTheme.colorScheme.primary
+    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val textPaint = remember(textColor) {
+        android.graphics.Paint().apply {
+            color = textColor.copy(alpha = 0.55f).toArgb()
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = 34f
+        }
+    }
     Canvas(modifier = modifier) {
         val brainPath = buildBlobPath(size.width, size.height, seed = 7L, scale = 1f)
         drawPath(brainPath, color = fillColor.copy(alpha = 0.06f))
@@ -134,12 +167,37 @@ fun BrainBackdrop(modifier: Modifier = Modifier) {
                 }
             }
             drawPath(groove, color = lineColor.copy(alpha = 0.14f), style = Stroke(width = 3f))
+
+            // Her düşünce kategorisi için ayrı bir lob: ızgara çizgileri + küçük emoji etiketi.
+            if (showLobes) {
+                for (col in 1 until LOBE_GRID_SIZE) {
+                    val x = size.width / LOBE_GRID_SIZE * col
+                    drawLine(lineColor.copy(alpha = 0.08f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 2f)
+                }
+                for (row in 1 until LOBE_GRID_SIZE) {
+                    val y = size.height / LOBE_GRID_SIZE * row
+                    drawLine(lineColor.copy(alpha = 0.08f), Offset(0f, y), Offset(size.width, y), strokeWidth = 2f)
+                }
+                ThoughtCategory.entries.forEachIndexed { index, category ->
+                    val cell = lobeCellBounds(index, size.width, size.height)
+                    drawContext.canvas.nativeCanvas.drawText(
+                        category.emoji,
+                        cell.exactCenterX(),
+                        cell.exactCenterY(),
+                        textPaint
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-fun ThoughtFlock(thoughts: List<Thought>, modifier: Modifier = Modifier) {
+fun ThoughtFlock(
+    thoughts: List<Thought>,
+    modifier: Modifier = Modifier,
+    onThoughtObserved: (Thought) -> Unit = {}
+) {
     if (thoughts.isEmpty()) return
     var selected by remember { mutableStateOf<Thought?>(null) }
     val density = LocalDensity.current
@@ -156,12 +214,19 @@ fun ThoughtFlock(thoughts: List<Thought>, modifier: Modifier = Modifier) {
                 if (widthPx <= 0f || heightPx <= 0f) null
                 else regionOf(buildBlobPath(widthPx, heightPx, seed = 7L, scale = 0.72f), widthPx, heightPx)
             }
+            // Her kategori kendi lobunda otlar: aynı otlak alanı, kategori ızgara hücresiyle kesişimi.
+            val lobeRegions = remember(homeRegion, widthPx, heightPx) {
+                homeRegion?.let { region ->
+                    ThoughtCategory.entries.indices.map { index -> lobeRegion(region, index, widthPx, heightPx) }
+                }
+            }
 
-            if (homeRegion != null) {
+            if (homeRegion != null && lobeRegions != null) {
                 thoughts.take(18).forEachIndexed { index, thought ->
                     val random = remember(thought.id) { Random(thought.id * 31 + index) }
+                    val categoryRegion = lobeRegions[thought.category.ordinal]
                     val home = remember(thought.id, widthPx, heightPx) {
-                        sampleInside(homeRegion, widthPx, heightPx, seed = thought.id * 17 + 3)
+                        sampleInside(categoryRegion, widthPx, heightPx, seed = thought.id * 17 + 3)
                     }
                     val wanderRadiusDp = remember(thought.id) { 10 + random.nextInt(10) }
                     val wanderRadiusPx = with(density) { wanderRadiusDp.dp.toPx() }
@@ -190,9 +255,13 @@ fun ThoughtFlock(thoughts: List<Thought>, modifier: Modifier = Modifier) {
                                 scaleX = scale,
                                 scaleY = scale
                             )
-                            .clickable { selected = thought }
+                            .clickable {
+                                selected = thought
+                                onThoughtObserved(thought)
+                            }
                     ) {
-                        Text(text = "🐑", style = MaterialTheme.typography.headlineSmall)
+                        // Hazır (sabit) fikirler koyun, kullanıcının kendi eklediği fikirler koç olarak görünür.
+                        Text(text = if (thought.isBuiltIn) "🐑" else "🐏", style = MaterialTheme.typography.headlineSmall)
                     }
                 }
             }

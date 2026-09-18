@@ -6,8 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.coban.app.domain.model.FocusSession
 import com.coban.app.domain.model.Thought
+import com.coban.app.domain.model.ThoughtCategory
 import com.coban.app.domain.repository.CommitmentRepository
 import com.coban.app.domain.repository.FocusSessionRepository
+import com.coban.app.domain.repository.MindMapRepository
 import com.coban.app.domain.repository.ThoughtRepository
 import com.coban.app.domain.usecase.BreakFocusSessionUseCase
 import com.coban.app.service.FocusSessionService
@@ -31,6 +33,7 @@ class SessionViewModel @Inject constructor(
     private val repository: FocusSessionRepository,
     private val commitmentRepository: CommitmentRepository,
     private val thoughtRepository: ThoughtRepository,
+    private val mindMapRepository: MindMapRepository,
     private val breakFocusSessionUseCase: BreakFocusSessionUseCase
 ) : ViewModel() {
 
@@ -50,13 +53,21 @@ class SessionViewModel @Inject constructor(
     val thoughts: StateFlow<List<Thought>> = thoughtRepository.observeThoughts()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun addThought(text: String) {
+    fun addThought(text: String, category: ThoughtCategory) {
         if (text.isBlank()) return
-        viewModelScope.launch { thoughtRepository.addThought(text.trim()) }
+        viewModelScope.launch {
+            thoughtRepository.addThought(text.trim(), category)
+            mindMapRepository.registerOccurrence(category)
+        }
     }
 
     fun removeThought(id: Long) {
         viewModelScope.launch { thoughtRepository.removeThought(id) }
+    }
+
+    /** Bir düşünce sürüde koyun olarak fark edildiğinde (dokunulduğunda) zihin haritasındaki payını büyütür. */
+    fun onThoughtObserved(thought: Thought) {
+        viewModelScope.launch { mindMapRepository.registerOccurrence(thought.category) }
     }
 
     fun startSession(durationMinutes: Int, isDeepFocus: Boolean, pledgeText: String) {

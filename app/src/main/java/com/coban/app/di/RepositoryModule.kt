@@ -6,6 +6,7 @@ import com.coban.app.data.repository.CommitmentRepositoryImpl
 import com.coban.app.data.repository.FirebaseAuthRepositoryImpl
 import com.coban.app.data.repository.FirestoreLeaderboardRepository
 import com.coban.app.data.repository.FocusSessionRepositoryImpl
+import com.coban.app.data.repository.MindMapRepositoryImpl
 import com.coban.app.data.repository.RiskyAppsRepositoryImpl
 import com.coban.app.data.repository.ThoughtRepositoryImpl
 import com.coban.app.data.repository.UsageStatsRepositoryImpl
@@ -15,6 +16,7 @@ import com.coban.app.domain.repository.CommitmentRepository
 import com.coban.app.domain.repository.FocusSessionRepository
 import com.coban.app.domain.repository.LeaderboardRepository
 import com.coban.app.domain.repository.LocationRepository
+import com.coban.app.domain.repository.MindMapRepository
 import com.coban.app.domain.repository.RiskyAppsRepository
 import com.coban.app.domain.repository.ThoughtRepository
 import com.coban.app.domain.repository.UsageStatsRepository
@@ -63,4 +65,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindLocationRepository(impl: AndroidLocationRepository): LocationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMindMapRepository(impl: MindMapRepositoryImpl): MindMapRepository
 }
