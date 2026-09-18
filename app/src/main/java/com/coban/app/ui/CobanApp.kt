@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -21,13 +22,15 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.coban.app.ui.dashboard.DashboardScreen
 import com.coban.app.ui.history.HistoryScreen
+import com.coban.app.ui.leaderboard.LeaderboardScreen
 import com.coban.app.ui.riskyapps.RiskyAppsScreen
 import com.coban.app.ui.session.SessionScreen
 
 private enum class CobanDestination(val route: String, val label: String, val icon: ImageVector) {
     Session("session", "Sürü", Icons.Filled.Home),
     Dashboard("dashboard", "Panom", Icons.Filled.List),
-    History("history", "Geçmiş", Icons.Filled.DateRange)
+    History("history", "Geçmiş", Icons.Filled.DateRange),
+    Leaderboard("leaderboard", "Liderlik", Icons.Filled.Star)
 }
 
 private const val RISKY_APPS_ROUTE = "risky_apps"
@@ -72,6 +75,7 @@ fun CobanApp() {
                 DashboardScreen(onManageRiskyApps = { navController.navigate(RISKY_APPS_ROUTE) })
             }
             composable(CobanDestination.History.route) { HistoryScreen() }
+            composable(CobanDestination.Leaderboard.route) { LeaderboardScreen() }
             composable(RISKY_APPS_ROUTE) {
                 RiskyAppsScreen(onBack = { navController.popBackStack() })
             }

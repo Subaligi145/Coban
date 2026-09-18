@@ -3,12 +3,16 @@ package com.coban.app.di
 import com.coban.app.data.notification.NotificationAccountabilityNotifier
 import com.coban.app.data.repository.CommitmentRepositoryImpl
 import com.coban.app.data.repository.FocusSessionRepositoryImpl
+import com.coban.app.data.repository.MockLeaderboardRepository
 import com.coban.app.data.repository.RiskyAppsRepositoryImpl
+import com.coban.app.data.repository.ThoughtRepositoryImpl
 import com.coban.app.data.repository.UsageStatsRepositoryImpl
 import com.coban.app.domain.notification.AccountabilityNotifier
 import com.coban.app.domain.repository.CommitmentRepository
 import com.coban.app.domain.repository.FocusSessionRepository
+import com.coban.app.domain.repository.LeaderboardRepository
 import com.coban.app.domain.repository.RiskyAppsRepository
+import com.coban.app.domain.repository.ThoughtRepository
 import com.coban.app.domain.repository.UsageStatsRepository
 import dagger.Binds
 import dagger.Module
@@ -39,4 +43,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAccountabilityNotifier(impl: NotificationAccountabilityNotifier): AccountabilityNotifier
+
+    @Binds
+    @Singleton
+    abstract fun bindThoughtRepository(impl: ThoughtRepositoryImpl): ThoughtRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLeaderboardRepository(impl: MockLeaderboardRepository): LeaderboardRepository
 }

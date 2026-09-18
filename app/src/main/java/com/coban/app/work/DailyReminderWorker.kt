@@ -22,7 +22,9 @@ class DailyReminderWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val db = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "coban.db").build()
+        val db = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "coban.db")
+            .fallbackToDestructiveMigration(true)
+            .build()
         try {
             val repository = FocusSessionRepositoryImpl(db.focusSessionDao())
             val startOfDay = LocalDate.now(ZoneId.systemDefault())

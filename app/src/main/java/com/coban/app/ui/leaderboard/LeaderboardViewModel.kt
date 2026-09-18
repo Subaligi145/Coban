@@ -1,0 +1,56 @@
+package com.coban.app.ui.leaderboard
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.coban.app.domain.model.LeaderboardEntry
+import com.coban.app.domain.model.Neighborhood
+import com.coban.app.domain.model.Server
+import com.coban.app.domain.repository.LeaderboardRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@HiltViewModel
+class LeaderboardViewModel @Inject constructor(
+    private val repository: LeaderboardRepository
+) : ViewModel() {
+
+    val servers: StateFlow<List<Server>> = repository.observeServers()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _selectedServerId = MutableStateFlow<String?>(null)
+    val selectedServerId: StateFlow<String?> = _selectedServerId.asStateFlow()
+
+    val neighborhoods: StateFlow<List<Neighborhood>> = _selectedServerId
+        .filterNotNull()
+        .flatMapLatest { repository.observeNeighborhoods(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val entries: StateFlow<List<LeaderboardEntry>> = _selectedServerId
+        .filterNotNull()
+        .flatMapLatest { repository.observeLeaderboard(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        viewModelScope.launch {
+            servers.collect { list ->
+                if (_selectedServerId.value == null && list.isNotEmpty()) {
+                    _selectedServerId.value = list.first().id
+                }
+            }
+        }
+    }
+
+    fun selectServer(serverId: String) {
+        _selectedServerId.value = serverId
+    }
+}

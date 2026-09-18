@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.coban.app.domain.model.FocusSession
+import com.coban.app.domain.model.Thought
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -50,6 +54,7 @@ import java.time.temporal.ChronoUnit
 fun SessionScreen(viewModel: SessionViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsState()
     val activePledge by viewModel.activePledge.collectAsState()
+    val thoughts by viewModel.thoughts.collectAsState()
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -66,6 +71,9 @@ fun SessionScreen(viewModel: SessionViewModel = hiltViewModel()) {
             val session = uiState.activeSession
             if (session == null) {
                 IdleContent(
+                    thoughts = thoughts,
+                    onAddThought = viewModel::addThought,
+                    onRemoveThought = viewModel::removeThought,
                     onStart = { minutes, isDeepFocus, pledgeText ->
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -77,6 +85,7 @@ fun SessionScreen(viewModel: SessionViewModel = hiltViewModel()) {
                 ActiveSessionContent(
                     session = session,
                     pledgeText = activePledge,
+                    thoughts = thoughts,
                     onCancel = viewModel::cancelSession,
                     onUpdatePledge = viewModel::updatePledge
                 )
@@ -90,7 +99,12 @@ fun SessionScreen(viewModel: SessionViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun IdleContent(onStart: (Int, Boolean, String) -> Unit) {
+private fun IdleContent(
+    thoughts: List<Thought>,
+    onAddThought: (String) -> Unit,
+    onRemoveThought: (Long) -> Unit,
+    onStart: (Int, Boolean, String) -> Unit
+) {
     var selectedMinutes by remember { mutableIntStateOf(25) }
     var isDeepFocus by remember { mutableStateOf(false) }
     var pledgeText by remember { mutableStateOf("") }
@@ -125,12 +139,54 @@ private fun IdleContent(onStart: (Int, Boolean, String) -> Unit) {
     Button(onClick = { onStart(selectedMinutes, isDeepFocus, pledgeText) }) {
         Text("Başlat")
     }
+    Spacer(Modifier.height(24.dp))
+    ThoughtManager(thoughts = thoughts, onAddThought = onAddThought, onRemoveThought = onRemoveThought)
+}
+
+@Composable
+private fun ThoughtManager(
+    thoughts: List<Thought>,
+    onAddThought: (String) -> Unit,
+    onRemoveThought: (Long) -> Unit
+) {
+    var newThought by remember { mutableStateOf("") }
+
+    Text("Fikirlerin (oturumda koyun olarak dolaşır) 🐑", style = MaterialTheme.typography.labelLarge)
+    Spacer(Modifier.height(8.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        OutlinedTextField(
+            value = newThought,
+            onValueChange = { newThought = it },
+            label = { Text("Yeni fikir") },
+            modifier = Modifier.weight(1f)
+        )
+        Button(onClick = {
+            onAddThought(newThought)
+            newThought = ""
+        }) {
+            Text("Ekle")
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(thoughts, key = { it.id }) { thought ->
+            FilterChip(
+                selected = false,
+                onClick = { if (!thought.isBuiltIn) onRemoveThought(thought.id) },
+                label = { Text(thought.text) }
+            )
+        }
+    }
 }
 
 @Composable
 private fun ActiveSessionContent(
     session: FocusSession,
     pledgeText: String?,
+    thoughts: List<Thought>,
     onCancel: () -> Unit,
     onUpdatePledge: (String) -> Unit
 ) {
@@ -145,20 +201,33 @@ private fun ActiveSessionContent(
     val remainingMinutes = (session.plannedDurationMinutes - elapsedMinutes).coerceAtLeast(0.0)
     val remainingSeconds = (remainingMinutes * 60).toInt()
 
-    Text(if (session.isDeepFocus) "Ağıldasın 🔒" else "Sürü otlaklarda")
-    Spacer(Modifier.height(16.dp))
-    Text(
-        text = "%02d:%02d".format(remainingSeconds / 60, remainingSeconds % 60),
-        style = MaterialTheme.typography.displayMedium
-    )
-    Spacer(Modifier.height(16.dp))
-    if (session.isDeepFocus) {
-        PledgeControl(pledgeText = pledgeText, onUpdatePledge = onUpdatePledge)
-        Spacer(Modifier.height(16.dp))
-        DeepFocusCancelControl(onCancel = onCancel)
-    } else {
-        OutlinedButton(onClick = onCancel) {
-            Text("İptal Et")
+    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp)) {
+        BrainBackdrop(modifier = Modifier.fillMaxSize())
+        ThoughtFlock(thoughts = thoughts, modifier = Modifier.fillMaxSize())
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(if (session.isDeepFocus) "Ağıldasın 🔒" else "Sürü otlaklarda")
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "%02d:%02d".format(remainingSeconds / 60, remainingSeconds % 60),
+                style = MaterialTheme.typography.displayMedium
+            )
+            Spacer(Modifier.height(16.dp))
+            if (session.isDeepFocus) {
+                PledgeControl(pledgeText = pledgeText, onUpdatePledge = onUpdatePledge)
+                Spacer(Modifier.height(16.dp))
+                DeepFocusCancelControl(onCancel = onCancel)
+            } else {
+                OutlinedButton(onClick = onCancel) {
+                    Text("İptal Et")
+                }
+            }
         }
     }
 }
