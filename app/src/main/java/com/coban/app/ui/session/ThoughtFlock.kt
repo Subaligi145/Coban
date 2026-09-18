@@ -1,5 +1,6 @@
 package com.coban.app.ui.session
 
+import android.graphics.Region
 import androidx.compose.animation.core.InfiniteTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -27,38 +28,112 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.coban.app.domain.model.Thought
 import kotlinx.coroutines.delay
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
+/** Organik, iki loblu bir beyin siluetine benzeyen kapalı bir yol üretir. */
+private fun buildBlobPath(width: Float, height: Float, seed: Long, scale: Float): Path {
+    val random = Random(seed)
+    val cx = width / 2f
+    val cy = height / 2f
+    val baseRx = width * 0.42f * scale
+    val baseRy = height * 0.32f * scale
+    val pointCount = 14
+    val points = List(pointCount) { i ->
+        val angle = (i.toFloat() / pointCount) * (2 * Math.PI)
+        // Üstte iki lob hissi vermek için üst yarımda hafif ek girinti.
+        val lobeDip = if (sin(angle) < -0.2) 0.9f else 1f
+        val jitter = (0.86f + random.nextFloat() * 0.28f) * lobeDip
+        Offset(
+            x = cx + (cos(angle) * baseRx * jitter).toFloat(),
+            y = cy + (sin(angle) * baseRy * jitter).toFloat()
+        )
+    }
+    val path = Path()
+    val start = Offset((points[0].x + points.last().x) / 2f, (points[0].y + points.last().y) / 2f)
+    path.moveTo(start.x, start.y)
+    for (i in points.indices) {
+        val current = points[i]
+        val next = points[(i + 1) % points.size]
+        val mid = Offset((current.x + next.x) / 2f, (current.y + next.y) / 2f)
+        path.quadraticTo(current.x, current.y, mid.x, mid.y)
+    }
+    path.close()
+    return path
+}
+
+private fun regionOf(path: Path, width: Float, height: Float): Region {
+    val region = Region()
+    val clip = Region(0, 0, width.roundToInt().coerceAtLeast(1), height.roundToInt().coerceAtLeast(1))
+    region.setPath(path.asAndroidPath(), clip)
+    return region
+}
+
+private fun sampleInside(region: Region, width: Float, height: Float, seed: Long): Offset {
+    val random = Random(seed)
+    repeat(40) {
+        val x = random.nextFloat() * width
+        val y = random.nextFloat() * height
+        if (region.contains(x.roundToInt(), y.roundToInt())) return Offset(x, y)
+    }
+    return Offset(width / 2f, height / 2f)
+}
+
 @Composable
 fun BrainBackdrop(modifier: Modifier = Modifier) {
-    val color = MaterialTheme.colorScheme.primary
+    val fillColor = MaterialTheme.colorScheme.primary
+    val lineColor = MaterialTheme.colorScheme.primary
     Canvas(modifier = modifier) {
-        val random = Random(42)
-        val nodes = List(10) {
-            Offset(random.nextFloat() * size.width, random.nextFloat() * size.height)
-        }
-        for (i in nodes.indices) {
-            for (j in i + 1 until nodes.size) {
-                if (random.nextFloat() < 0.25f) {
-                    drawLine(
-                        color = color.copy(alpha = 0.08f),
-                        start = nodes[i],
-                        end = nodes[j],
-                        strokeWidth = 2f
-                    )
+        val brainPath = buildBlobPath(size.width, size.height, seed = 7L, scale = 1f)
+        drawPath(brainPath, color = fillColor.copy(alpha = 0.06f))
+        drawPath(brainPath, color = fillColor.copy(alpha = 0.16f), style = Stroke(width = 4f))
+
+        clipPath(brainPath) {
+            val random = Random(42)
+            val nodes = List(12) {
+                Offset(random.nextFloat() * size.width, random.nextFloat() * size.height)
+            }
+            for (i in nodes.indices) {
+                for (j in i + 1 until nodes.size) {
+                    if (random.nextFloat() < 0.22f) {
+                        drawLine(
+                            color = lineColor.copy(alpha = 0.10f),
+                            start = nodes[i],
+                            end = nodes[j],
+                            strokeWidth = 2f
+                        )
+                    }
                 }
             }
-        }
-        nodes.forEach { center ->
-            drawCircle(color = color.copy(alpha = 0.10f), radius = 26f, center = center, style = Stroke(width = 3f))
+            nodes.forEach { center ->
+                drawCircle(color = lineColor.copy(alpha = 0.12f), radius = 20f, center = center, style = Stroke(width = 3f))
+            }
+
+            // Hemisferleri ayıran orta oluk.
+            val midX = size.width / 2f
+            val groove = Path().apply {
+                moveTo(midX, size.height * 0.08f)
+                var y = size.height * 0.08f
+                while (y < size.height * 0.92f) {
+                    val nextY = y + size.height * 0.08f
+                    val bend = if (((y / (size.height * 0.08f)).toInt()) % 2 == 0) 14f else -14f
+                    quadraticTo(midX + bend, y + size.height * 0.04f, midX, nextY)
+                    y = nextY
+                }
+            }
+            drawPath(groove, color = lineColor.copy(alpha = 0.14f), style = Stroke(width = 3f))
         }
     }
 }
@@ -75,31 +150,50 @@ fun ThoughtFlock(thoughts: List<Thought>, modifier: Modifier = Modifier) {
             val widthPx = with(density) { maxWidth.toPx() }
             val heightPx = with(density) { maxHeight.toPx() }
 
-            thoughts.take(18).forEachIndexed { index, thought ->
-                val random = remember(thought.id) { Random(thought.id * 31 + index) }
-                val baseY = remember(thought.id) { random.nextFloat() * 0.8f }
-                val durationMs = remember(thought.id) { 14000 + random.nextInt(10000) }
-                val startDelay = remember(thought.id) { random.nextInt(6000) }
-                val amplitude = remember(thought.id) { 12f + random.nextInt(18) }
-                val direction = remember(thought.id) { if (random.nextBoolean()) 1 else -1 }
+            // Koyunların otladığı alan: aynı beyin siluetinin biraz içeri çekilmiş hâli,
+            // böylece gezinme yarıçapıyla birlikte hep görsel şeklin içinde kalırlar.
+            val homeRegion = remember(widthPx, heightPx) {
+                if (widthPx <= 0f || heightPx <= 0f) null
+                else regionOf(buildBlobPath(widthPx, heightPx, seed = 7L, scale = 0.72f), widthPx, heightPx)
+            }
 
-                val progress by infiniteTransition.animateFloatLoop(durationMs, startDelay)
+            if (homeRegion != null) {
+                thoughts.take(18).forEachIndexed { index, thought ->
+                    val random = remember(thought.id) { Random(thought.id * 31 + index) }
+                    val home = remember(thought.id, widthPx, heightPx) {
+                        sampleInside(homeRegion, widthPx, heightPx, seed = thought.id * 17 + 3)
+                    }
+                    val wanderRadiusDp = remember(thought.id) { 10 + random.nextInt(10) }
+                    val wanderRadiusPx = with(density) { wanderRadiusDp.dp.toPx() }
+                    val periodXMs = remember(thought.id) { 6000 + random.nextInt(4000) }
+                    val periodYMs = remember(thought.id) { 4000 + random.nextInt(3000) }
+                    val bobPeriodMs = remember(thought.id) { 700 + random.nextInt(300) }
+                    val startDelay = remember(thought.id) { random.nextInt(3000) }
+                    val breathePeriodMs = remember(thought.id) { 1800 + random.nextInt(800) }
 
-                val sheepSizePx = with(density) { 28.dp.toPx() }
-                val travel = widthPx + sheepSizePx * 2
-                val x = if (direction == 1) {
-                    (progress * travel) - sheepSizePx
-                } else {
-                    widthPx - (progress * travel) + sheepSizePx
-                }
-                val y = (baseY * heightPx) + sin(progress * 2 * Math.PI * 2).toFloat() * amplitude
+                    val phaseX by infiniteTransition.animateFloatLoop(periodXMs, startDelay)
+                    val phaseY by infiniteTransition.animateFloatLoop(periodYMs, startDelay)
+                    val bobPhase by infiniteTransition.animateFloatLoop(bobPeriodMs, startDelay)
+                    val breathePhase by infiniteTransition.animateFloatLoop(breathePeriodMs, startDelay)
 
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                        .clickable { selected = thought }
-                ) {
-                    Text(text = "🐑", style = MaterialTheme.typography.headlineSmall)
+                    val x = home.x + sin(phaseX * 2 * Math.PI).toFloat() * wanderRadiusPx
+                    val y = home.y + cos(phaseY * 2 * Math.PI).toFloat() * (wanderRadiusPx * 0.7f) -
+                        (kotlin.math.abs(sin(bobPhase * 2 * Math.PI)).toFloat() * with(density) { 3.dp.toPx() })
+                    val rotation = sin(bobPhase * 2 * Math.PI).toFloat() * 8f
+                    val scale = 1f + sin(breathePhase * 2 * Math.PI).toFloat() * 0.06f
+
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                            .graphicsLayer(
+                                rotationZ = rotation,
+                                scaleX = scale,
+                                scaleY = scale
+                            )
+                            .clickable { selected = thought }
+                    ) {
+                        Text(text = "🐑", style = MaterialTheme.typography.headlineSmall)
+                    }
                 }
             }
         }
