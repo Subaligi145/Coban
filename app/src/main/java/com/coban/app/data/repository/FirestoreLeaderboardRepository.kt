@@ -19,11 +19,14 @@ import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 
 private const val LEADERBOARD_COLLECTION = "leaderboard_entries"
+private const val PRIVATE_SUBCOLLECTION = "private"
+private const val LOCATION_DOCUMENT = "location"
 
-// Sunucu (il), mahalle ve sokak bilgisi artık kullanıcıların cihaz konumundan (GPS +
-// ters coğrafi kodlama) türetiliyor. Tüm kayıtlar tek bir koleksiyonda tutulur ve
-// gerçek zamanlı dinlenir; sunucu/mahalle listeleri bu kayıtlardaki farklı il/mahalle
-// değerlerinden anlık olarak oluşturulur.
+// Sunucu (il) ve mahalle bilgisi kullanıcıların cihaz konumundan (GPS + ters coğrafi
+// kodlama) türetiliyor. Bu iki alan herkese açık kayıtta tutulur ve gerçek zamanlı
+// dinlenir; sunucu/mahalle listeleri bu kayıtlardaki farklı değerlerden anlık olarak
+// oluşturulur. Sokak gibi daha hassas bilgi, yalnızca sahibinin okuyabildiği bir alt
+// belgede (private/location) saklanır ve liderlik tablosuna hiç dahil edilmez.
 class FirestoreLeaderboardRepository @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val authRepository: AuthRepository,
@@ -92,18 +95,23 @@ class FirestoreLeaderboardRepository @Inject constructor(
     override suspend fun syncCurrentUserLocation() {
         val user = authRepository.currentUser ?: return
         val locationInfo = locationRepository.getCurrentLocationInfo() ?: return
+        val entryDocument = firestore.collection(LEADERBOARD_COLLECTION).document(user.uid)
 
-        firestore.collection(LEADERBOARD_COLLECTION)
-            .document(user.uid)
+        // İl/mahalle herkese açık sıralama için gerekli; sokak ise yalnızca sahibinin
+        // okuyabildiği özel alt belgede tutulur (bkz. firestore.rules).
+        entryDocument
             .set(
                 mapOf(
                     "userName" to (user.displayName?.takeIf { it.isNotBlank() } ?: "Çoban"),
                     "serverId" to locationInfo.province,
-                    "neighborhoodId" to locationInfo.neighborhood,
-                    "street" to (locationInfo.street ?: "")
+                    "neighborhoodId" to locationInfo.neighborhood
                 ),
                 SetOptions.merge()
             )
+            .await()
+
+        entryDocument.collection(PRIVATE_SUBCOLLECTION).document(LOCATION_DOCUMENT)
+            .set(mapOf("street" to (locationInfo.street ?: "")))
             .await()
     }
 
@@ -116,7 +124,6 @@ class FirestoreLeaderboardRepository @Inject constructor(
             userName = userName,
             serverId = serverId,
             neighborhoodId = neighborhoodId,
-            street = getString("street")?.takeIf { it.isNotBlank() },
             completedSessions = (getLong("completedSessions") ?: 0L).toInt(),
             streakDays = (getLong("streakDays") ?: 0L).toInt()
         )

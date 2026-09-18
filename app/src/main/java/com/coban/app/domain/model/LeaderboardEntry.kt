@@ -16,7 +16,6 @@ data class LeaderboardEntry(
     val userName: String,
     val serverId: String,
     val neighborhoodId: String,
-    val street: String?,
     val completedSessions: Int,
     val streakDays: Int
 )

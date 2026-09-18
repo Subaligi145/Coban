@@ -153,7 +153,6 @@ private fun LeaderboardRow(rank: Int, entry: LeaderboardEntry, isMe: Boolean) {
                 fontWeight = if (isMe) FontWeight.Bold else null
             )
         },
-        supportingContent = entry.street?.let { street -> { Text(street) } },
         trailingContent = {
             Text("${entry.completedSessions} oturum · ${entry.streakDays} gün seri")
         }
