@@ -1,16 +1,20 @@
 package com.coban.app.di
 
 import com.coban.app.data.notification.NotificationAccountabilityNotifier
+import com.coban.app.data.repository.AndroidLocationRepository
 import com.coban.app.data.repository.CommitmentRepositoryImpl
+import com.coban.app.data.repository.FirebaseAuthRepositoryImpl
+import com.coban.app.data.repository.FirestoreLeaderboardRepository
 import com.coban.app.data.repository.FocusSessionRepositoryImpl
-import com.coban.app.data.repository.MockLeaderboardRepository
 import com.coban.app.data.repository.RiskyAppsRepositoryImpl
 import com.coban.app.data.repository.ThoughtRepositoryImpl
 import com.coban.app.data.repository.UsageStatsRepositoryImpl
 import com.coban.app.domain.notification.AccountabilityNotifier
+import com.coban.app.domain.repository.AuthRepository
 import com.coban.app.domain.repository.CommitmentRepository
 import com.coban.app.domain.repository.FocusSessionRepository
 import com.coban.app.domain.repository.LeaderboardRepository
+import com.coban.app.domain.repository.LocationRepository
 import com.coban.app.domain.repository.RiskyAppsRepository
 import com.coban.app.domain.repository.ThoughtRepository
 import com.coban.app.domain.repository.UsageStatsRepository
@@ -50,5 +54,13 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    abstract fun bindLeaderboardRepository(impl: MockLeaderboardRepository): LeaderboardRepository
+    abstract fun bindLeaderboardRepository(impl: FirestoreLeaderboardRepository): LeaderboardRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthRepository(impl: FirebaseAuthRepositoryImpl): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLocationRepository(impl: AndroidLocationRepository): LocationRepository
 }

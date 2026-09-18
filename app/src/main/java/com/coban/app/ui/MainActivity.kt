@@ -4,6 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.coban.app.ui.auth.AuthScreen
 import com.coban.app.ui.theme.CobanTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -14,7 +18,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             CobanTheme {
-                CobanApp()
+                val rootViewModel: RootViewModel = hiltViewModel()
+                val currentUser by rootViewModel.currentUser.collectAsState()
+                if (currentUser != null) {
+                    CobanApp()
+                } else {
+                    AuthScreen()
+                }
             }
         }
     }

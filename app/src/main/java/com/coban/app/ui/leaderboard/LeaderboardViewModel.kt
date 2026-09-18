@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.coban.app.domain.model.LeaderboardEntry
 import com.coban.app.domain.model.Neighborhood
 import com.coban.app.domain.model.Server
+import com.coban.app.domain.repository.AuthRepository
 import com.coban.app.domain.repository.LeaderboardRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,8 +22,12 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class LeaderboardViewModel @Inject constructor(
-    private val repository: LeaderboardRepository
+    private val repository: LeaderboardRepository,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
+
+    val currentUserId: String?
+        get() = authRepository.currentUser?.uid
 
     val servers: StateFlow<List<Server>> = repository.observeServers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -50,7 +55,23 @@ class LeaderboardViewModel @Inject constructor(
         }
     }
 
+    private val _locationPermissionGranted = MutableStateFlow(false)
+    val locationPermissionGranted: StateFlow<Boolean> = _locationPermissionGranted.asStateFlow()
+
     fun selectServer(serverId: String) {
         _selectedServerId.value = serverId
+    }
+
+    fun onLocationPermissionResult(granted: Boolean) {
+        _locationPermissionGranted.value = granted
+        if (granted) {
+            viewModelScope.launch {
+                repository.syncCurrentUserLocation()
+            }
+        }
+    }
+
+    fun signOut() {
+        authRepository.signOut()
     }
 }
