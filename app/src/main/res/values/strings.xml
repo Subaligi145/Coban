@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Coban</string>
+    <string name="accessibility_service_description">Çoban, kurt olarak işaretlediğin uygulamaları açtığında sana bir uyarı gösterebilmek için hangi uygulamanın ön planda olduğunu izler. Ekran içeriğini okumaz, başka veri toplamaz.</string>
+</resources>

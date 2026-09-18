@@ -1,0 +1,42 @@
+package com.coban.app.di
+
+import com.coban.app.data.notification.NotificationAccountabilityNotifier
+import com.coban.app.data.repository.CommitmentRepositoryImpl
+import com.coban.app.data.repository.FocusSessionRepositoryImpl
+import com.coban.app.data.repository.RiskyAppsRepositoryImpl
+import com.coban.app.data.repository.UsageStatsRepositoryImpl
+import com.coban.app.domain.notification.AccountabilityNotifier
+import com.coban.app.domain.repository.CommitmentRepository
+import com.coban.app.domain.repository.FocusSessionRepository
+import com.coban.app.domain.repository.RiskyAppsRepository
+import com.coban.app.domain.repository.UsageStatsRepository
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindUsageStatsRepository(impl: UsageStatsRepositoryImpl): UsageStatsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFocusSessionRepository(impl: FocusSessionRepositoryImpl): FocusSessionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindRiskyAppsRepository(impl: RiskyAppsRepositoryImpl): RiskyAppsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCommitmentRepository(impl: CommitmentRepositoryImpl): CommitmentRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAccountabilityNotifier(impl: NotificationAccountabilityNotifier): AccountabilityNotifier
+}
