@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
@@ -91,28 +90,6 @@ private fun buildBlobPath(width: Float, height: Float, seed: Long, scale: Float)
     return path
 }
 
-/** Beyin yüzeyindeki sulcus (kıvrım) çizgilerini andıran, hemisferler boyunca dağılmış organik eğriler. */
-private fun buildFoldPaths(width: Float, height: Float, seed: Long): List<Path> {
-    val random = Random(seed)
-    val foldCount = 8
-    return List(foldCount) { i ->
-        val xBase = width * (0.10f + 0.80f * i / (foldCount - 1).coerceAtLeast(1))
-        val bendDirection = if (i % 2 == 0) 1f else -1f
-        Path().apply {
-            var y = height * (0.10f + random.nextFloat() * 0.06f)
-            moveTo(xBase + (random.nextFloat() - 0.5f) * width * 0.04f, y)
-            while (y < height * 0.90f) {
-                val stepHeight = height * (0.11f + random.nextFloat() * 0.05f)
-                val nextY = y + stepHeight
-                val bend = bendDirection * (width * 0.02f + random.nextFloat() * width * 0.03f)
-                val endX = xBase + (random.nextFloat() - 0.5f) * width * 0.03f
-                quadraticTo(xBase + bend, y + stepHeight * 0.5f, endX, nextY)
-                y = nextY
-            }
-        }
-    }
-}
-
 private fun regionOf(path: Path, width: Float, height: Float): Region {
     val region = Region()
     val clip = Region(0, 0, width.roundToInt().coerceAtLeast(1), height.roundToInt().coerceAtLeast(1))
@@ -150,16 +127,8 @@ private fun lobeRegion(brainRegion: Region, index: Int, width: Float, height: Fl
     return Region(brainRegion).apply { op(cell, Region.Op.INTERSECT) }
 }
 
-private val NEBULA_COLORS = listOf(
-    Color(0xFF7C4DFF),
-    Color(0xFF00BCD4),
-    Color(0xFFFF4081),
-    Color(0xFF536DFE)
-)
-
 @Composable
 fun BrainBackdrop(modifier: Modifier = Modifier, showLobes: Boolean = true) {
-    val lineColor = MaterialTheme.colorScheme.primary
     val textPaint = remember {
         android.graphics.Paint().apply {
             color = android.graphics.Color.WHITE
@@ -168,81 +137,15 @@ fun BrainBackdrop(modifier: Modifier = Modifier, showLobes: Boolean = true) {
         }
     }
 
-    // "Kognitif kozmoz": beynin içi, yavaşça parlayıp sönen yıldızlar ve süzülen
-    // nebula lekeleriyle dolu küçük bir evren gibi canlandırılır.
-    val infiniteTransition = rememberInfiniteTransition(label = "cosmos")
-    val twinkle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(4000, easing = LinearEasing), RepeatMode.Restart),
-        label = "twinkle"
-    )
-    val drift by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(20000, easing = LinearEasing), RepeatMode.Restart),
-        label = "drift"
-    )
+    // Gerçek, döndürülebilir bir 3D beyin modeli (Blender'da prosedürel olarak
+    // üretildi, bkz. app/src/main/assets/models/brain.glb) arka planı oluşturur;
+    // kategori ızgarası ve emoji etiketleri onun üstüne şeffaf bir katman olarak
+    // çizilir (koyunların otladığı 2D bölge hesaplaması bu ızgarayla eşleşir).
+    Box(modifier = modifier) {
+        Brain3DBackdrop(modifier = Modifier.matchParentSize())
 
-    Canvas(modifier = modifier) {
-        val brainPath = buildBlobPath(size.width, size.height, seed = 7L, scale = 1f)
-
-        clipPath(brainPath) {
-            // Derin uzay zemini.
-            drawRect(color = Color(0xFF0A0E24), size = size)
-
-            // Süzülen nebula lekeleri.
-            val nebulaRandom = Random(21)
-            repeat(NEBULA_COLORS.size) { i ->
-                val color = NEBULA_COLORS[i]
-                val baseX = nebulaRandom.nextFloat()
-                val baseY = nebulaRandom.nextFloat()
-                val cx = size.width * ((baseX + drift * 0.15f) % 1f)
-                val cy = size.height * ((baseY + drift * 0.10f) % 1f)
-                val radius = size.width * (0.22f + nebulaRandom.nextFloat() * 0.10f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(color.copy(alpha = 0.30f), color.copy(alpha = 0f)),
-                        center = Offset(cx, cy),
-                        radius = radius
-                    ),
-                    radius = radius,
-                    center = Offset(cx, cy)
-                )
-            }
-
-            // Yıldızlar: her biri kendi ritmiyle parlayıp sönüyor.
-            val starRandom = Random(7)
-            repeat(90) {
-                val sx = starRandom.nextFloat() * size.width
-                val sy = starRandom.nextFloat() * size.height
-                val phase = starRandom.nextFloat()
-                val starRadius = 0.6f + starRandom.nextFloat() * 1.8f
-                val alpha = 0.25f + 0.65f * kotlin.math.abs(sin((twinkle + phase) * 2 * Math.PI)).toFloat()
-                drawCircle(color = Color.White.copy(alpha = alpha), radius = starRadius, center = Offset(sx, sy))
-            }
-
-            // Beyin yüzeyi kıvrımları (sulcus), yıldız zemininin üstünde hafif iz olarak.
-            buildFoldPaths(size.width, size.height, seed = 5L).forEach { fold ->
-                drawPath(fold, color = Color.White.copy(alpha = 0.10f), style = Stroke(width = 2f))
-            }
-
-            // Hemisferleri ayıran orta oluk.
-            val midX = size.width / 2f
-            val groove = Path().apply {
-                moveTo(midX, size.height * 0.08f)
-                var y = size.height * 0.08f
-                while (y < size.height * 0.92f) {
-                    val nextY = y + size.height * 0.08f
-                    val bend = if (((y / (size.height * 0.08f)).toInt()) % 2 == 0) 14f else -14f
-                    quadraticTo(midX + bend, y + size.height * 0.04f, midX, nextY)
-                    y = nextY
-                }
-            }
-            drawPath(groove, color = Color.White.copy(alpha = 0.18f), style = Stroke(width = 3f))
-
-            // Her düşünce kategorisi için ayrı bir lob: ızgara çizgileri + küçük emoji etiketi.
-            if (showLobes) {
+        if (showLobes) {
+            Canvas(modifier = Modifier.matchParentSize()) {
                 for (col in 1 until LOBE_GRID_SIZE) {
                     val x = size.width / LOBE_GRID_SIZE * col
                     drawLine(Color.White.copy(alpha = 0.12f), Offset(x, 0f), Offset(x, size.height), strokeWidth = 2f)
@@ -262,9 +165,6 @@ fun BrainBackdrop(modifier: Modifier = Modifier, showLobes: Boolean = true) {
                 }
             }
         }
-
-        // Dış kontur: net, belirgin bir beyin silueti.
-        drawPath(brainPath, color = lineColor.copy(alpha = 0.65f), style = Stroke(width = 5f))
     }
 }
 
