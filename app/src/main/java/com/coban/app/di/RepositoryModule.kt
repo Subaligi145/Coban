@@ -5,6 +5,8 @@ import com.coban.app.data.repository.AndroidLocationRepository
 import com.coban.app.data.repository.CommitmentRepositoryImpl
 import com.coban.app.data.repository.FirebaseAuthRepositoryImpl
 import com.coban.app.data.repository.FirestoreLeaderboardRepository
+import com.coban.app.data.repository.FirebaseStudentVerificationRepository
+import com.coban.app.data.repository.FirestoreSofraRepository
 import com.coban.app.data.repository.FocusSessionRepositoryImpl
 import com.coban.app.data.repository.MindMapRepositoryImpl
 import com.coban.app.data.repository.RiskyAppsRepositoryImpl
@@ -18,6 +20,8 @@ import com.coban.app.domain.repository.LeaderboardRepository
 import com.coban.app.domain.repository.LocationRepository
 import com.coban.app.domain.repository.MindMapRepository
 import com.coban.app.domain.repository.RiskyAppsRepository
+import com.coban.app.domain.repository.SofraRepository
+import com.coban.app.domain.repository.StudentVerificationRepository
 import com.coban.app.domain.repository.ThoughtRepository
 import com.coban.app.domain.repository.UsageStatsRepository
 import dagger.Binds
@@ -69,4 +73,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindMindMapRepository(impl: MindMapRepositoryImpl): MindMapRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSofraRepository(impl: FirestoreSofraRepository): SofraRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindStudentVerificationRepository(impl: FirebaseStudentVerificationRepository): StudentVerificationRepository
 }

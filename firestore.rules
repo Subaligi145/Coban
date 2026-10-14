@@ -13,5 +13,55 @@ service cloud.firestore {
         allow read, write: if request.auth != null && request.auth.uid == userId;
       }
     }
+
+    // Sofra: masadaki herkesin telefonsuz kaldığı ortak oturum (bkz. FirestoreSofraRepository).
+    // Herkes yalnızca kendi üye kaydını yazar; başlatmayı ev sahibi yapar; hesap (payer) yalnızca
+    // henüz boşken ve yalnızca kişinin kendisine yazılabilir.
+    match /sofra_rooms/{code} {
+      function changedKeys() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function onlyOwnMemberChanged() {
+        return !changedKeys().hasAny(['members'])
+          || request.resource.data.members.diff(resource.data.members).affectedKeys()
+               .hasOnly([request.auth.uid]);
+      }
+      function isMember() {
+        return request.auth.uid in resource.data.members;
+      }
+      function isHost() {
+        return resource.data.hostId == request.auth.uid;
+      }
+      function validStatusChange() {
+        return !changedKeys().hasAny(['status', 'startedAt', 'endedAt'])
+          || (isHost() && resource.data.status == 'Waiting' && request.resource.data.status == 'Active')
+          || (isMember() && resource.data.status == 'Active' && request.resource.data.status == 'Finished');
+      }
+      // Kampüs sofrası: hesabın e-postası doğrulanmış bir .edu.tr adresi olmalı. eduroam şartı
+      // sunucuda görülemediği için yalnızca uygulamada denetlenir (bkz. CampusNetworkChecker).
+      function isVerifiedStudent() {
+        return request.auth.token.email_verified == true
+          && request.auth.token.email.lower().matches('.*[.]edu[.]tr$');
+      }
+      function validPayerChange() {
+        return !changedKeys().hasAny(['payerId', 'payerName'])
+          || (resource.data.payerId == null && request.resource.data.payerId == request.auth.uid);
+      }
+
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.status == 'Waiting'
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && (request.resource.data.get('campusOnly', false) != true || isVerifiedStudent());
+      allow update: if request.auth != null
+        && changedKeys().hasOnly(['members', 'status', 'startedAt', 'endedAt', 'payerId', 'payerName'])
+        && onlyOwnMemberChanged()
+        && (isMember() || resource.data.status == 'Waiting')
+        && validStatusChange()
+        && validPayerChange()
+        && (resource.data.get('campusOnly', false) != true || isVerifiedStudent());
+      allow delete: if request.auth != null && isHost();
+    }
   }
 }

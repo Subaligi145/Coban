@@ -3,6 +3,7 @@ package com.coban.app.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Star
@@ -26,9 +27,11 @@ import com.coban.app.ui.leaderboard.LeaderboardScreen
 import com.coban.app.ui.mindmap.MindMapScreen
 import com.coban.app.ui.riskyapps.RiskyAppsScreen
 import com.coban.app.ui.session.SessionScreen
+import com.coban.app.ui.sofra.SofraScreen
 
 private enum class CobanDestination(val route: String, val label: String, val icon: ImageVector) {
     Session("session", "Sürü", Icons.Filled.Home),
+    Sofra("sofra", "Sofra", Icons.Filled.Face),
     Dashboard("dashboard", "Panom", Icons.Filled.List),
     History("history", "Geçmiş", Icons.Filled.DateRange),
     Leaderboard("leaderboard", "Liderlik", Icons.Filled.Star)
@@ -75,6 +78,7 @@ fun CobanApp() {
             composable(CobanDestination.Session.route) {
                 SessionScreen(onOpenMindMap = { navController.navigate(MIND_MAP_ROUTE) })
             }
+            composable(CobanDestination.Sofra.route) { SofraScreen() }
             composable(CobanDestination.Dashboard.route) {
                 DashboardScreen(onManageRiskyApps = { navController.navigate(RISKY_APPS_ROUTE) })
             }
