@@ -275,7 +275,7 @@ private fun ThoughtBubble(text: String, onDismiss: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(com.coban.app.ui.theme.CobanColors.NightRaised.copy(alpha = 0.92f))
             .clickable(onClick = onDismiss)
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
