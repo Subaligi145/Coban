@@ -46,4 +46,8 @@ class MindMapRepositoryImpl @Inject constructor(
             (existing ?: MindMapRegionEntity(categoryId = category.id)).copy(positionX = x, positionY = y)
         )
     }
+
+    override suspend fun resetToDefault(category: ThoughtCategory) {
+        dao.clearManualAdjustments(category.id)
+    }
 }

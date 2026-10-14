@@ -1,6 +1,5 @@
 package com.coban.app.ui.mindmap
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -25,23 +24,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.coban.app.domain.model.MindMapRegion
 import com.coban.app.domain.model.ThoughtCategory
@@ -57,6 +56,9 @@ private val MAX_BUBBLE = 112.dp
 fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltViewModel()) {
     val regions by viewModel.regions.collectAsState()
     var selected by remember { mutableStateOf<ThoughtCategory?>(null) }
+    // Sürükleme sırasında her karede güncellenen konum: kalıcı repository/Flow gidiş-dönüşünü
+    // beklemeden 3D koyunun parmağı anlık takip etmesini sağlar (bkz. MindMapSheepScene).
+    val liveFractions = remember { mutableStateMapOf<ThoughtCategory, Pair<Float, Float>>() }
 
     Scaffold(
         topBar = {
@@ -81,7 +83,28 @@ fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltVie
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 BrainBackdrop(modifier = Modifier.fillMaxSize(), showLobes = false)
 
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                MindMapSheepScene(
+                    regions = regions,
+                    liveFractions = liveFractions,
+                    selectedCategory = selected,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Bir koyunun tam üzerine denk gelmeyen dokunuş/sürüklemeleri burada yutuyoruz;
+                // aksi halde bu jestler altındaki 3D sahneye sızıp onun kamerasını sürüklermiş
+                // gibi davranıyor (bkz. MindMapSheepScene) ve tüm sürü aynı anda kaymış gibi
+                // görünüyor. Koyunların kendi pointerInput'ları önce çalıştığı için normal
+                // sürükleme burada etkilenmiyor, sadece boşluğa denk gelen jestler yakalanıyor.
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, _ -> change.consume() }
+                        }
+                        .pointerInput(Unit) {
+                            detectTapGestures {}
+                        }
+                ) {
                     val density = LocalDensity.current
                     val widthPx = with(density) { maxWidth.toPx() }
                     val heightPx = with(density) { maxHeight.toPx() }
@@ -93,13 +116,16 @@ fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltVie
                             key(region.category) {
                                 MindMapBubble(
                                     region = region,
-                                    isSelected = selected == region.category,
                                     widthPx = widthPx,
                                     heightPx = heightPx,
                                     minRadiusPx = minRadiusPx,
                                     maxRadiusPx = maxRadiusPx,
                                     onSelect = { selected = region.category },
-                                    onMoved = { x, y -> viewModel.move(region.category, x, y) }
+                                    onDrag = { x, y -> liveFractions[region.category] = x to y },
+                                    onMoved = { x, y ->
+                                        liveFractions[region.category] = x to y
+                                        viewModel.move(region.category, x, y)
+                                    }
                                 )
                             }
                         }
@@ -113,6 +139,7 @@ fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltVie
                         region = region,
                         onGrow = { viewModel.grow(category) },
                         onShrink = { viewModel.shrink(category) },
+                        onReset = { viewModel.resetToDefault(category) },
                         onDismiss = { selected = null }
                     )
                 }
@@ -121,22 +148,27 @@ fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltVie
     }
 }
 
+/**
+ * Görünmez bir dokunma/sürükleme hedefi: gerçek 3D koyun görseli [MindMapSheepScene] içinde,
+ * bu Box'la aynı konum/boyut hesabını paylaşarak ayrı bir sahnede çiziliyor (bkz. o dosyadaki
+ * açıklama). Burada sadece jest algılama var; parmak hareket ederken [onDrag] her karede,
+ * bırakıldığında ise kalıcı kaydetmek için [onMoved] bir kez çağrılır.
+ */
 @Composable
 private fun MindMapBubble(
     region: MindMapRegion,
-    isSelected: Boolean,
     widthPx: Float,
     heightPx: Float,
     minRadiusPx: Float,
     maxRadiusPx: Float,
     onSelect: () -> Unit,
+    onDrag: (x: Float, y: Float) -> Unit,
     onMoved: (x: Float, y: Float) -> Unit
 ) {
-    val density = LocalDensity.current
     val defaultX = remember(region.category) { defaultPositionFraction(region.category).first }
     val defaultY = remember(region.category) { defaultPositionFraction(region.category).second }
 
-    var offset by remember(region.category, widthPx, heightPx) {
+    var offset by remember(region.category, widthPx, heightPx, region.positionX, region.positionY) {
         mutableStateOf(
             Offset(
                 (region.positionX ?: defaultX) * widthPx,
@@ -147,13 +179,7 @@ private fun MindMapBubble(
 
     val shareFraction = (region.effectiveShare / MindMapRegion.MAX_SHARE).coerceIn(0f, 1f)
     val radiusPx = minRadiusPx + (maxRadiusPx - minRadiusPx) * sqrt(shareFraction)
-    val diameterDp = with(density) { (radiusPx * 2).toDp() }
-    // Fikir artık boyalı bir dairenin değil, koyunun kendisinin içinde: payı ne kadar
-    // büyükse koyun o kadar iri; seçildiğinde de ayrıca hafifçe büyüyerek tepki verir.
-    // Not: tek satır emoji dışında içerik eklenmiyor, aksi halde metin taşarak komşu
-    // koyunların üstüne biniyor (yuvarlanan Column, kutunun boyutunu aşıyordu).
-    val sheepFontSize = (diameterDp.value * 0.7f).sp
-    val selectionPop by animateFloatAsState(targetValue = if (isSelected) 1.3f else 1f, label = "sheepPop")
+    val diameterDp = with(LocalDensity.current) { (radiusPx * 2).toDp() }
 
     Box(
         modifier = Modifier
@@ -173,19 +199,13 @@ private fun MindMapBubble(
                         (offset.x + dragAmount.x).coerceIn(radiusPx, widthPx - radiusPx),
                         (offset.y + dragAmount.y).coerceIn(radiusPx, heightPx - radiusPx)
                     )
+                    onDrag((offset.x / widthPx).coerceIn(0f, 1f), (offset.y / heightPx).coerceIn(0f, 1f))
                 }
             }
             .pointerInput(region.category) {
                 detectTapGestures { onSelect() }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "🐑",
-            fontSize = sheepFontSize,
-            modifier = Modifier.graphicsLayer(scaleX = selectionPop, scaleY = selectionPop)
-        )
-    }
+            }
+    )
 }
 
 @Composable
@@ -193,8 +213,11 @@ private fun SelectedRegionCard(
     region: MindMapRegion,
     onGrow: () -> Unit,
     onShrink: () -> Unit,
+    onReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val isAdjusted = region.manualShareOverride != null || region.positionX != null || region.positionY != null
+
     Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -215,12 +238,16 @@ private fun SelectedRegionCard(
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = onDismiss) { Text("Kapat") }
             }
+            if (isAdjusted) {
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onReset) { Text("Varsayılana sıfırla") }
+            }
         }
     }
 }
 
 /** Elle taşınmamış kategoriler için varsayılan konum: beyin görünümündeki 3x3 lob ızgarasıyla aynı hücre. */
-private fun defaultPositionFraction(category: ThoughtCategory): Pair<Float, Float> {
+fun defaultPositionFraction(category: ThoughtCategory): Pair<Float, Float> {
     val index = category.ordinal
     val col = index % 3
     val row = index / 3

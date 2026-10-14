@@ -12,6 +12,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +31,14 @@ fun DeepFocusLockScreen(
     viewModel: DeepFocusLockViewModel = hiltViewModel()
 ) {
     var confirmingBreak by remember { mutableStateOf(false) }
+    val remainingSeconds by viewModel.remainingSeconds.collectAsState()
+    val sessionEnded by viewModel.sessionEnded.collectAsState()
+
+    // Oturum süresi dolduğunda ya da başka bir yerden bozulduğunda Ağıl kendini otomatik kapatır;
+    // kullanıcının bittiğini fark edip elle "Çoban'a Dön"e basmasını beklemeye gerek kalmaz.
+    LaunchedEffect(sessionEnded) {
+        if (sessionEnded) onReturnToCoban()
+    }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -40,6 +50,13 @@ fun DeepFocusLockScreen(
         ) {
             Text("🐑 Ağıldasın", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(12.dp))
+            remainingSeconds?.let { seconds ->
+                Text(
+                    text = "%02d:%02d".format(seconds / 60, seconds % 60),
+                    style = MaterialTheme.typography.displayMedium
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             Text(
                 "Oturum bitene kadar başka bir uygulamaya giremezsin.",
                 style = MaterialTheme.typography.bodyMedium,

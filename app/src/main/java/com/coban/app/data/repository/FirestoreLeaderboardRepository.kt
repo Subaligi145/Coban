@@ -14,6 +14,7 @@ import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -62,19 +63,23 @@ class FirestoreLeaderboardRepository @Inject constructor(
 
         val syncJob = currentUser?.let { user ->
             launch {
-                focusSessionRepository.observeCompletedCount().collect { completedCount ->
-                    firestore.collection(LEADERBOARD_COLLECTION)
-                        .document(user.uid)
-                        .set(
-                            mapOf(
-                                "userName" to (user.displayName?.takeIf { it.isNotBlank() } ?: "Çoban"),
-                                "completedSessions" to completedCount,
-                                "streakDays" to 0
-                            ),
-                            SetOptions.merge()
-                        )
-                        .await()
-                }
+                focusSessionRepository.observeCompletedCount()
+                    .combine(focusSessionRepository.observeCurrentStreakDays()) { completedCount, streakDays ->
+                        completedCount to streakDays
+                    }
+                    .collect { (completedCount, streakDays) ->
+                        firestore.collection(LEADERBOARD_COLLECTION)
+                            .document(user.uid)
+                            .set(
+                                mapOf(
+                                    "userName" to (user.displayName?.takeIf { it.isNotBlank() } ?: "Çoban"),
+                                    "completedSessions" to completedCount,
+                                    "streakDays" to streakDays
+                                ),
+                                SetOptions.merge()
+                            )
+                            .await()
+                    }
             }
         }
 

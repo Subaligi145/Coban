@@ -31,4 +31,8 @@ class MindMapViewModel @Inject constructor(
     fun move(category: ThoughtCategory, x: Float, y: Float) {
         viewModelScope.launch { repository.setPosition(category, x, y) }
     }
+
+    fun resetToDefault(category: ThoughtCategory) {
+        viewModelScope.launch { repository.resetToDefault(category) }
+    }
 }

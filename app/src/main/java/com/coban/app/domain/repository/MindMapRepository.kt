@@ -14,4 +14,7 @@ interface MindMapRepository {
     suspend fun growManually(category: ThoughtCategory, delta: Float)
 
     suspend fun setPosition(category: ThoughtCategory, x: Float, y: Float)
+
+    /** Elle yapılan boyut/konum ayarlarını siler; alan tekrar araştırma tabanlı boyutuna ve varsayılan ızgara konumuna döner. */
+    suspend fun resetToDefault(category: ThoughtCategory)
 }
