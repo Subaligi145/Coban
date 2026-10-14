@@ -57,6 +57,7 @@ dependencies {
     implementation(libs.firebase.crashlytics)
     implementation(libs.play.services.location)
     implementation(libs.sceneview)
+    implementation(libs.androidx.media3.exoplayer)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

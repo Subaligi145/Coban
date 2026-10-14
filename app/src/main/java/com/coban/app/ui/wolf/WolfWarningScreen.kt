@@ -39,6 +39,8 @@ import com.coban.app.ui.components.GlassCard
 import com.coban.app.ui.components.GlowEmoji
 import com.coban.app.ui.components.PrimaryButton
 import com.coban.app.ui.components.entrance
+import com.coban.app.ui.scene.CobanScene
+import com.coban.app.ui.scene.SceneBackground
 import com.coban.app.ui.theme.CobanColors
 import kotlinx.coroutines.delay
 
@@ -66,10 +68,10 @@ fun WolfWarningScreen(appName: String, onContinue: () -> Unit, onGoHome: () -> U
         label = "pulse"
     )
 
+    SceneBackground(scene = CobanScene.Kurt) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(CobanColors.Night.copy(alpha = 0.82f))
             .drawBehind {
                 drawCircle(
                     Brush.radialGradient(
@@ -126,5 +128,6 @@ fun WolfWarningScreen(appName: String, onContinue: () -> Unit, onGoHome: () -> U
                 )
             }
         }
+    }
     }
 }

@@ -31,7 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.coban.app.ui.components.CobanBackground
+import com.coban.app.ui.scene.CobanScene
+import com.coban.app.ui.scene.SceneBackground
 import com.coban.app.ui.components.GhostButton
 import com.coban.app.ui.components.GlassCard
 import com.coban.app.ui.components.GlowEmoji
@@ -57,7 +58,7 @@ fun DeepFocusLockScreen(
         if (sessionEnded) onReturnToCoban()
     }
 
-    CobanBackground(accent = CobanColors.Lavender) {
+    SceneBackground(scene = CobanScene.Agil) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,

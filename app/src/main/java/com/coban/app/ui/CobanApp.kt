@@ -59,7 +59,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.coban.app.ui.components.CobanBackground
+import com.coban.app.ui.scene.CobanScene
+import com.coban.app.ui.scene.SceneBackground
 import com.coban.app.ui.components.bouncyClickable
 import com.coban.app.ui.dashboard.DashboardScreen
 import com.coban.app.ui.history.HistoryScreen
@@ -74,13 +75,14 @@ private enum class CobanDestination(
     val route: String,
     val label: String,
     val icon: ImageVector,
-    val accent: Color
+    val accent: Color,
+    val scene: CobanScene
 ) {
-    Session("session", "Sürü", Icons.Filled.Home, CobanColors.Meadow),
-    Sofra("sofra", "Sofra", Icons.Filled.Face, CobanColors.LanternDeep),
-    Dashboard("dashboard", "Panom", Icons.Filled.List, CobanColors.Sky),
-    History("history", "Geçmiş", Icons.Filled.DateRange, CobanColors.Lavender),
-    Leaderboard("leaderboard", "Liderlik", Icons.Filled.Star, CobanColors.Lantern)
+    Session("session", "Sürü", Icons.Filled.Home, CobanColors.Meadow, CobanScene.Odak),
+    Sofra("sofra", "Sofra", Icons.Filled.Face, CobanColors.LanternDeep, CobanScene.Sofra),
+    Dashboard("dashboard", "Panom", Icons.Filled.List, CobanColors.Sky, CobanScene.Giris),
+    History("history", "Geçmiş", Icons.Filled.DateRange, CobanColors.Lavender, CobanScene.Tamamlandi),
+    Leaderboard("leaderboard", "Liderlik", Icons.Filled.Star, CobanColors.Lantern, CobanScene.Liderlik)
 }
 
 private const val RISKY_APPS_ROUTE = "risky_apps"
@@ -100,9 +102,13 @@ fun CobanApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = currentRoute == null || currentRoute in tabRoutes
-    val accent = CobanDestination.entries.find { it.route == currentRoute }?.accent ?: CobanColors.Meadow
+    val scene = when (currentRoute) {
+        RISKY_APPS_ROUTE -> CobanScene.Kurt
+        MIND_MAP_ROUTE -> CobanScene.Zihin
+        else -> CobanDestination.entries.find { it.route == currentRoute }?.scene ?: CobanScene.Odak
+    }
 
-    CobanBackground(accent = accent) {
+    SceneBackground(scene = scene) {
         CompositionLocalProvider(LocalBottomBarPadding provides BottomBarHeight) {
             NavHost(
                 navController = navController,
