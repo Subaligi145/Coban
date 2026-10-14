@@ -53,6 +53,7 @@ fun Brain3DBackdrop(modifier: Modifier = Modifier) {
         engine = engine,
         modelLoader = modelLoader,
         cameraNode = cameraNode,
+        isOpaque = false,
         childNodes = listOf(
             centerNode,
             rememberNode {
