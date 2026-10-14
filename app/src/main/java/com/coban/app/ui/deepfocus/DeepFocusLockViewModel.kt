@@ -43,6 +43,10 @@ class DeepFocusLockViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    val totalSeconds: StateFlow<Long?> = focusSessionRepository.observeActiveSession()
+        .map { session -> session?.plannedDurationMinutes?.times(60L) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     val sessionEnded: StateFlow<Boolean> = activeSession
         .map { it == null }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)

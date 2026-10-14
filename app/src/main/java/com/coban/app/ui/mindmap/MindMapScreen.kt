@@ -1,5 +1,34 @@
 package com.coban.app.ui.mindmap
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import com.coban.app.ui.components.CircleIconButton
+import com.coban.app.ui.components.GhostButton
+import com.coban.app.ui.components.GlassCard
+import com.coban.app.ui.components.ScreenHeader
+import com.coban.app.ui.components.entrance
+import com.coban.app.ui.theme.CobanColors
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -16,16 +45,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,7 +72,6 @@ import kotlin.math.sqrt
 private val MIN_BUBBLE = 44.dp
 private val MAX_BUBBLE = 112.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltViewModel()) {
     val regions by viewModel.regions.collectAsState()
@@ -60,27 +80,24 @@ fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltVie
     // beklemeden 3D koyunun parmağı anlık takip etmesini sağlar (bkz. MindMapSheepScene).
     val liveFractions = remember { mutableStateMapOf<ThoughtCategory, Pair<Float, Float>>() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Zihin Haritası") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            Text(
-                "Günün içinde tekrar eden düşüncelerin ne kadar yer kapladığını gösterir. " +
-                    "Bir alana dokunup büyütmeyi dene, ya da tutup taşı.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(16.dp)
-            )
-
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+        ScreenHeader(
+            eyebrow = "Düşünce sürün",
+            title = "Zihin Haritası",
+            subtitle = "Tekrar eden düşüncelerin ne kadar yer kapladığını gösterir. Bir koyuna dokun ya da tutup taşı.",
+            navigation = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Geri", onBack) }
+        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .entrance(1)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(CobanColors.GlassFill)
+                    .border(1.dp, CobanColors.GlassBorder, RoundedCornerShape(30.dp))
+            ) {
                 BrainBackdrop(modifier = Modifier.fillMaxSize(), showLobes = false)
 
                 MindMapSheepScene(
@@ -133,8 +150,17 @@ fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltVie
                 }
             }
 
-            selected?.let { category ->
-                regions.find { it.category == category }?.let { region ->
+            // Seçim kartı kaybolurken içeriği boşalmasın diye son seçilen bölgeyi tutuyoruz.
+            val selectedRegion = selected?.let { category -> regions.find { it.category == category } }
+            var lastRegion by remember { mutableStateOf<MindMapRegion?>(null) }
+            if (selectedRegion != null) lastRegion = selectedRegion
+            AnimatedVisibility(
+                visible = selectedRegion != null,
+                enter = fadeIn() + slideInVertically { it / 2 } + expandVertically(),
+                exit = fadeOut() + slideOutVertically { it / 2 } + shrinkVertically()
+            ) {
+                lastRegion?.let { region ->
+                    val category = region.category
                     SelectedRegionCard(
                         region = region,
                         onGrow = { viewModel.grow(category) },
@@ -144,6 +170,7 @@ fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltVie
                     )
                 }
             }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -218,30 +245,73 @@ private fun SelectedRegionCard(
 ) {
     val isAdjusted = region.manualShareOverride != null || region.positionX != null || region.positionY != null
 
-    Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                "${region.category.emoji} ${region.category.displayName}",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Şu anki pay: %${(region.effectiveShare * 100).roundToInt()}" +
-                    if (!region.category.isResearchBacked) " (tahmini ortalama)" else " (araştırma ortalaması)",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Spacer(Modifier.height(12.dp))
-            Row {
-                OutlinedButton(onClick = onShrink) { Text("– Küçült") }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = onGrow) { Text("+ Büyütmeye çalış") }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = onDismiss) { Text("Kapat") }
+    val share by animateFloatAsState(
+        (region.effectiveShare / MindMapRegion.MAX_SHARE).coerceIn(0f, 1f),
+        spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
+        label = "share"
+    )
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        fill = CobanColors.NightRaised.copy(alpha = 0.9f),
+        contentPadding = PaddingValues(18.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(region.category.emoji, fontSize = 26.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    region.category.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = CobanColors.TextPrimary
+                )
+                AnimatedContent(
+                    targetState = (region.effectiveShare * 100).roundToInt(),
+                    transitionSpec = {
+                        val up = targetState > initialState
+                        (slideInVertically { if (up) it else -it } + fadeIn()) togetherWith
+                            (slideOutVertically { if (up) -it else it } + fadeOut())
+                    },
+                    label = "sharePct"
+                ) { pct ->
+                    Text(
+                        "Zihninin %$pct kadarı" +
+                            if (!region.category.isResearchBacked) " · tahmini ortalama" else " · araştırma ortalaması",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CobanColors.TextSecondary
+                    )
+                }
             }
-            if (isAdjusted) {
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onReset) { Text("Varsayılana sıfırla") }
-            }
+            CircleIconButton(Icons.Filled.Close, "Kapat", onDismiss)
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.07f))
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(share)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(CobanColors.Lavender, CobanColors.Sky)))
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton("– Küçült", onClick = onShrink, color = CobanColors.Meadow, modifier = Modifier.weight(1f))
+            GhostButton("+ Büyüt", onClick = onGrow, color = CobanColors.Lantern, modifier = Modifier.weight(1f))
+        }
+        AnimatedVisibility(visible = isAdjusted) {
+            GhostButton(
+                "Varsayılana sıfırla",
+                onClick = onReset,
+                color = CobanColors.TextMuted,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+            )
         }
     }
 }
