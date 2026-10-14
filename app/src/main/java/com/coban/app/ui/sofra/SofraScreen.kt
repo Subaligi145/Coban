@@ -7,6 +7,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,21 +22,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -64,8 +60,10 @@ import com.coban.app.domain.model.SofraMode
 import com.coban.app.domain.model.SofraRoom
 import com.coban.app.domain.model.SofraRules
 import com.coban.app.domain.model.SofraStatus
+import com.coban.app.ui.LocalBottomBarPadding
+import com.coban.app.ui.components.GlassCard
+import com.coban.app.ui.components.ScreenHeader
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SofraScreen(viewModel: SofraViewModel = hiltViewModel()) {
     val room by viewModel.room.collectAsState()
@@ -114,18 +112,22 @@ fun SofraScreen(viewModel: SofraViewModel = hiltViewModel()) {
         }
     }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Sofra") }) },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
-    ) { innerPadding ->
+    Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .padding(innerPadding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            ScreenHeader(eyebrow = "Telefonsuz sohbet", title = "Sofra")
+            Column(
+                modifier = Modifier.padding(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = 8.dp,
+                    bottom = LocalBottomBarPadding.current + 8.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             val current = room
             when {
                 roomCode == null -> LobbyContent(
@@ -164,7 +166,14 @@ fun SofraScreen(viewModel: SofraViewModel = hiltViewModel()) {
                     onNewSofra = viewModel::leaveRoom
                 )
             }
+            }
         }
+        SnackbarHost(
+            snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = LocalBottomBarPadding.current)
+        )
     }
 }
 
@@ -408,11 +417,8 @@ private fun MemberList(members: List<SofraMember>, payerId: String?, showLift: B
 
 @Composable
 internal fun SofraCard(content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             content()
         }
     }

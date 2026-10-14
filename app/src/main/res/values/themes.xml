@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Coban" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Uygulama açılırken beyaz bir kare görünmesin diye pencere zemini Compose temasıyla aynı gece rengi. -->
+    <style name="Theme.Coban" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/coban_night</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 
     <style name="Theme.Coban.WolfWarning" parent="Theme.Coban">
         <item name="android:windowIsTranslucent">true</item>

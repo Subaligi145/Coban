@@ -22,4 +22,10 @@ interface MindMapDao {
 
     @Query("SELECT * FROM mind_map_regions WHERE categoryId = :categoryId")
     suspend fun get(categoryId: String): MindMapRegionEntity?
+
+    @Query(
+        "UPDATE mind_map_regions SET manualShareOverride = NULL, positionX = NULL, positionY = NULL " +
+            "WHERE categoryId = :categoryId"
+    )
+    suspend fun clearManualAdjustments(categoryId: String)
 }

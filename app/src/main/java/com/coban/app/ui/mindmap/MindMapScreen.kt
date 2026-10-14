@@ -1,6 +1,34 @@
 package com.coban.app.ui.mindmap
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import com.coban.app.ui.components.CircleIconButton
+import com.coban.app.ui.components.GhostButton
+import com.coban.app.ui.components.GlassCard
+import com.coban.app.ui.components.ScreenHeader
+import com.coban.app.ui.components.entrance
+import com.coban.app.ui.theme.CobanColors
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -17,31 +45,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.coban.app.domain.model.MindMapRegion
 import com.coban.app.domain.model.ThoughtCategory
@@ -52,36 +72,56 @@ import kotlin.math.sqrt
 private val MIN_BUBBLE = 44.dp
 private val MAX_BUBBLE = 112.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltViewModel()) {
     val regions by viewModel.regions.collectAsState()
     var selected by remember { mutableStateOf<ThoughtCategory?>(null) }
+    // Sürükleme sırasında her karede güncellenen konum: kalıcı repository/Flow gidiş-dönüşünü
+    // beklemeden 3D koyunun parmağı anlık takip etmesini sağlar (bkz. MindMapSheepScene).
+    val liveFractions = remember { mutableStateMapOf<ThoughtCategory, Pair<Float, Float>>() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Zihin Haritası") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            Text(
-                "Günün içinde tekrar eden düşüncelerin ne kadar yer kapladığını gösterir. " +
-                    "Bir alana dokunup büyütmeyi dene, ya da tutup taşı.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(16.dp)
-            )
-
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+        ScreenHeader(
+            eyebrow = "Düşünce sürün",
+            title = "Zihin Haritası",
+            subtitle = "Tekrar eden düşüncelerin ne kadar yer kapladığını gösterir. Bir koyuna dokun ya da tutup taşı.",
+            navigation = { CircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Geri", onBack) }
+        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .entrance(1)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(CobanColors.GlassFill)
+                    .border(1.dp, CobanColors.GlassBorder, RoundedCornerShape(30.dp))
+            ) {
                 BrainBackdrop(modifier = Modifier.fillMaxSize(), showLobes = false)
 
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                MindMapSheepScene(
+                    regions = regions,
+                    liveFractions = liveFractions,
+                    selectedCategory = selected,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Bir koyunun tam üzerine denk gelmeyen dokunuş/sürüklemeleri burada yutuyoruz;
+                // aksi halde bu jestler altındaki 3D sahneye sızıp onun kamerasını sürüklermiş
+                // gibi davranıyor (bkz. MindMapSheepScene) ve tüm sürü aynı anda kaymış gibi
+                // görünüyor. Koyunların kendi pointerInput'ları önce çalıştığı için normal
+                // sürükleme burada etkilenmiyor, sadece boşluğa denk gelen jestler yakalanıyor.
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, _ -> change.consume() }
+                        }
+                        .pointerInput(Unit) {
+                            detectTapGestures {}
+                        }
+                ) {
                     val density = LocalDensity.current
                     val widthPx = with(density) { maxWidth.toPx() }
                     val heightPx = with(density) { maxHeight.toPx() }
@@ -93,13 +133,16 @@ fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltVie
                             key(region.category) {
                                 MindMapBubble(
                                     region = region,
-                                    isSelected = selected == region.category,
                                     widthPx = widthPx,
                                     heightPx = heightPx,
                                     minRadiusPx = minRadiusPx,
                                     maxRadiusPx = maxRadiusPx,
                                     onSelect = { selected = region.category },
-                                    onMoved = { x, y -> viewModel.move(region.category, x, y) }
+                                    onDrag = { x, y -> liveFractions[region.category] = x to y },
+                                    onMoved = { x, y ->
+                                        liveFractions[region.category] = x to y
+                                        viewModel.move(region.category, x, y)
+                                    }
                                 )
                             }
                         }
@@ -107,36 +150,52 @@ fun MindMapScreen(onBack: () -> Unit = {}, viewModel: MindMapViewModel = hiltVie
                 }
             }
 
-            selected?.let { category ->
-                regions.find { it.category == category }?.let { region ->
+            // Seçim kartı kaybolurken içeriği boşalmasın diye son seçilen bölgeyi tutuyoruz.
+            val selectedRegion = selected?.let { category -> regions.find { it.category == category } }
+            var lastRegion by remember { mutableStateOf<MindMapRegion?>(null) }
+            if (selectedRegion != null) lastRegion = selectedRegion
+            AnimatedVisibility(
+                visible = selectedRegion != null,
+                enter = fadeIn() + slideInVertically { it / 2 } + expandVertically(),
+                exit = fadeOut() + slideOutVertically { it / 2 } + shrinkVertically()
+            ) {
+                lastRegion?.let { region ->
+                    val category = region.category
                     SelectedRegionCard(
                         region = region,
                         onGrow = { viewModel.grow(category) },
                         onShrink = { viewModel.shrink(category) },
+                        onReset = { viewModel.resetToDefault(category) },
                         onDismiss = { selected = null }
                     )
                 }
             }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
 
+/**
+ * Görünmez bir dokunma/sürükleme hedefi: gerçek 3D koyun görseli [MindMapSheepScene] içinde,
+ * bu Box'la aynı konum/boyut hesabını paylaşarak ayrı bir sahnede çiziliyor (bkz. o dosyadaki
+ * açıklama). Burada sadece jest algılama var; parmak hareket ederken [onDrag] her karede,
+ * bırakıldığında ise kalıcı kaydetmek için [onMoved] bir kez çağrılır.
+ */
 @Composable
 private fun MindMapBubble(
     region: MindMapRegion,
-    isSelected: Boolean,
     widthPx: Float,
     heightPx: Float,
     minRadiusPx: Float,
     maxRadiusPx: Float,
     onSelect: () -> Unit,
+    onDrag: (x: Float, y: Float) -> Unit,
     onMoved: (x: Float, y: Float) -> Unit
 ) {
-    val density = LocalDensity.current
     val defaultX = remember(region.category) { defaultPositionFraction(region.category).first }
     val defaultY = remember(region.category) { defaultPositionFraction(region.category).second }
 
-    var offset by remember(region.category, widthPx, heightPx) {
+    var offset by remember(region.category, widthPx, heightPx, region.positionX, region.positionY) {
         mutableStateOf(
             Offset(
                 (region.positionX ?: defaultX) * widthPx,
@@ -147,13 +206,7 @@ private fun MindMapBubble(
 
     val shareFraction = (region.effectiveShare / MindMapRegion.MAX_SHARE).coerceIn(0f, 1f)
     val radiusPx = minRadiusPx + (maxRadiusPx - minRadiusPx) * sqrt(shareFraction)
-    val diameterDp = with(density) { (radiusPx * 2).toDp() }
-    // Fikir artık boyalı bir dairenin değil, koyunun kendisinin içinde: payı ne kadar
-    // büyükse koyun o kadar iri; seçildiğinde de ayrıca hafifçe büyüyerek tepki verir.
-    // Not: tek satır emoji dışında içerik eklenmiyor, aksi halde metin taşarak komşu
-    // koyunların üstüne biniyor (yuvarlanan Column, kutunun boyutunu aşıyordu).
-    val sheepFontSize = (diameterDp.value * 0.7f).sp
-    val selectionPop by animateFloatAsState(targetValue = if (isSelected) 1.3f else 1f, label = "sheepPop")
+    val diameterDp = with(LocalDensity.current) { (radiusPx * 2).toDp() }
 
     Box(
         modifier = Modifier
@@ -173,19 +226,13 @@ private fun MindMapBubble(
                         (offset.x + dragAmount.x).coerceIn(radiusPx, widthPx - radiusPx),
                         (offset.y + dragAmount.y).coerceIn(radiusPx, heightPx - radiusPx)
                     )
+                    onDrag((offset.x / widthPx).coerceIn(0f, 1f), (offset.y / heightPx).coerceIn(0f, 1f))
                 }
             }
             .pointerInput(region.category) {
                 detectTapGestures { onSelect() }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "🐑",
-            fontSize = sheepFontSize,
-            modifier = Modifier.graphicsLayer(scaleX = selectionPop, scaleY = selectionPop)
-        )
-    }
+            }
+    )
 }
 
 @Composable
@@ -193,34 +240,84 @@ private fun SelectedRegionCard(
     region: MindMapRegion,
     onGrow: () -> Unit,
     onShrink: () -> Unit,
+    onReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                "${region.category.emoji} ${region.category.displayName}",
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Şu anki pay: %${(region.effectiveShare * 100).roundToInt()}" +
-                    if (!region.category.isResearchBacked) " (tahmini ortalama)" else " (araştırma ortalaması)",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Spacer(Modifier.height(12.dp))
-            Row {
-                OutlinedButton(onClick = onShrink) { Text("– Küçült") }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = onGrow) { Text("+ Büyütmeye çalış") }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = onDismiss) { Text("Kapat") }
+    val isAdjusted = region.manualShareOverride != null || region.positionX != null || region.positionY != null
+
+    val share by animateFloatAsState(
+        (region.effectiveShare / MindMapRegion.MAX_SHARE).coerceIn(0f, 1f),
+        spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow),
+        label = "share"
+    )
+
+    GlassCard(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        fill = CobanColors.NightRaised.copy(alpha = 0.9f),
+        contentPadding = PaddingValues(18.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(region.category.emoji, fontSize = 26.sp)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    region.category.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = CobanColors.TextPrimary
+                )
+                AnimatedContent(
+                    targetState = (region.effectiveShare * 100).roundToInt(),
+                    transitionSpec = {
+                        val up = targetState > initialState
+                        (slideInVertically { if (up) it else -it } + fadeIn()) togetherWith
+                            (slideOutVertically { if (up) -it else it } + fadeOut())
+                    },
+                    label = "sharePct"
+                ) { pct ->
+                    Text(
+                        "Zihninin %$pct kadarı" +
+                            if (!region.category.isResearchBacked) " · tahmini ortalama" else " · araştırma ortalaması",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CobanColors.TextSecondary
+                    )
+                }
             }
+            CircleIconButton(Icons.Filled.Close, "Kapat", onDismiss)
+        }
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.07f))
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(share)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(CobanColors.Lavender, CobanColors.Sky)))
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GhostButton("– Küçült", onClick = onShrink, color = CobanColors.Meadow, modifier = Modifier.weight(1f))
+            GhostButton("+ Büyüt", onClick = onGrow, color = CobanColors.Lantern, modifier = Modifier.weight(1f))
+        }
+        AnimatedVisibility(visible = isAdjusted) {
+            GhostButton(
+                "Varsayılana sıfırla",
+                onClick = onReset,
+                color = CobanColors.TextMuted,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+            )
         }
     }
 }
 
 /** Elle taşınmamış kategoriler için varsayılan konum: beyin görünümündeki 3x3 lob ızgarasıyla aynı hücre. */
-private fun defaultPositionFraction(category: ThoughtCategory): Pair<Float, Float> {
+fun defaultPositionFraction(category: ThoughtCategory): Pair<Float, Float> {
     val index = category.ordinal
     val col = index % 3
     val row = index / 3

@@ -23,6 +23,9 @@ interface FocusSessionDao {
     @Query("SELECT COUNT(*) FROM FocusSessionEntity WHERE completed = 1")
     fun observeCompletedCount(): Flow<Int>
 
+    @Query("SELECT DISTINCT startTimeEpochMillis FROM FocusSessionEntity WHERE completed = 1 ORDER BY startTimeEpochMillis DESC")
+    fun observeCompletedStartTimes(): Flow<List<Long>>
+
     @Query(
         "SELECT * FROM FocusSessionEntity WHERE completed = 1 OR brokenByPackage IS NOT NULL " +
             "ORDER BY startTimeEpochMillis DESC"
