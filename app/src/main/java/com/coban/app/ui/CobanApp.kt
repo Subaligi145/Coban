@@ -173,7 +173,7 @@ private fun FloatingNavBar(currentRoute: String?, onSelect: (CobanDestination) -
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, CobanColors.Night.copy(alpha = 0.92f))))
+            .background(Brush.verticalGradient(listOf(Color.Transparent, CobanColors.Night.copy(alpha = 0.85f), CobanColors.Night)))
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
@@ -182,7 +182,7 @@ private fun FloatingNavBar(currentRoute: String?, onSelect: (CobanDestination) -
             modifier = Modifier
                 .shadow(24.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(shape)
-                .background(CobanColors.NightRaised.copy(alpha = 0.94f))
+                .background(CobanColors.NightRaised)
                 .border(1.dp, CobanColors.GlassBorder, shape)
                 .padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
